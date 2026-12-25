@@ -39,10 +39,29 @@ groups:
           description: "Observed p99 latency is {{ $value }}s."
 
       - alert: InferenceServiceDown
-        expr: up{job="inference"} == 0
+        expr: max(up{job="inference"}) == 0
         for: 1m
         labels:
           severity: critical
         annotations:
           summary: "Inference API target is unreachable"
           description: "Prometheus cannot scrape /metrics from the inference service."
+
+      # Every data and drift alert above depends on the exporter being up
+      - alert: MonitoringExporterDown
+        expr: max(up{job="monitoring-exporter"}) == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Monitoring exporter is unreachable"
+          description: "Bronze lag, gap, and drift alerts cannot fire until it is back."
+
+      - alert: OnlineFeaturesStale
+        expr: csm_online_feature_age_seconds > 180
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Online features for {{ $labels.symbol }} are stale"
+          description: "Newest features are {{ $value }}s old, so /predict is refusing requests."

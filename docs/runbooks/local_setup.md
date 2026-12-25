@@ -15,7 +15,7 @@ uv sync
 ## 2. Start Supporting Infrastructure
 
 ```powershell
-docker compose up -d redpanda redpanda-init redpanda-console redis mlflow prometheus grafana
+docker compose up -d redpanda redpanda-init redpanda-console redis mlflow prometheus alertmanager grafana
 ```
 
 Verify containers are healthy:

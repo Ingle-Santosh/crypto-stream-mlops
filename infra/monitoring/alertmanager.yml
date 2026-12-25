@@ -1,0 +1,12 @@
+# Alerts are grouped and visible at http://localhost:9093. To be notified, add an integration
+# to the receiver, e.g. slack_configs, email_configs, or webhook_configs:
+# https://prometheus.io/docs/alerting/latest/configuration/#receiver-integration-settings
+route:
+  receiver: default
+  group_by: [alertname, symbol]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: default

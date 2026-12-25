@@ -36,7 +36,7 @@ Copy-Item .env.example .env
 uv sync
 
 # 2. Start core infrastructure (Redpanda, Console, Redis, MLflow, Prometheus, Grafana)
-docker compose up -d redpanda redpanda-init redpanda-console redis mlflow prometheus grafana
+docker compose up -d redpanda redpanda-init redpanda-console redis mlflow prometheus alertmanager grafana
 
 # 3. Load history (first run only), then inspect or heal Bronze data gaps
 uv run python main.py bootstrap
@@ -74,6 +74,7 @@ Or run the one-step PowerShell bootstrap:
 | Redpanda Console | http://localhost:8080 |
 | MLflow UI | http://localhost:5000 |
 | Prometheus | http://localhost:9090 |
+| Alertmanager | http://localhost:9093 |
 | Grafana (`admin`/`admin`) | http://localhost:3000 |
 | Custom Pipeline Exporter | http://localhost:9108/metrics |
 

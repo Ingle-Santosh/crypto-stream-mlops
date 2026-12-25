@@ -17,7 +17,7 @@ if (-not (Test-Path ".env")) {
 Invoke-Step "1. Syncing Python environment with uv..." { uv sync }
 
 Invoke-Step "2. Starting core infrastructure (Redpanda, Redis, MLflow, Prometheus, Grafana)..." {
-    docker compose up -d redpanda redpanda-init redpanda-console redis mlflow prometheus grafana
+    docker compose up -d redpanda redpanda-init redpanda-console redis mlflow prometheus alertmanager grafana
 }
 
 if (Test-Path "data_lake/bronze/*/*.parquet") {

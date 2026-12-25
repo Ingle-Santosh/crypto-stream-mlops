@@ -14,7 +14,7 @@ lint:
 	uv run black --check common ingestion streaming backfill data_lake feature_store training inference monitoring orchestration
 
 infra-up:
-	docker compose up -d redpanda redpanda-init redpanda-console redis mlflow prometheus grafana
+	docker compose up -d redpanda redpanda-init redpanda-console redis mlflow prometheus alertmanager grafana
 
 apps-up:
 	docker compose --profile apps up -d --build

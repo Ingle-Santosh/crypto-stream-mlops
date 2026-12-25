@@ -5,11 +5,17 @@ global:
 rule_files:
   - /etc/prometheus/alert-rules.yaml
 
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
 scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
 
+  # Services run either in compose or on the host, so one of the two targets is normally down
   - job_name: inference
     metrics_path: /metrics
     static_configs:
