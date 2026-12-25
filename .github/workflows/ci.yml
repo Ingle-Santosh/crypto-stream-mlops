@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Lint
+        run: make lint
+      - name: constraints.txt matches uv.lock
+        run: |
+          make constraints
+          git diff --exit-code constraints.txt
+      - name: Test
+        run: uv run pytest
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: ingestion
+            check: import ingestion.src.main
+          - service: streaming
+            check: import streaming.src.app, streaming.src.bronze_writer
+          - service: monitoring
+            check: import monitoring.src.exporter
+          - service: inference
+            check: import inference.src.main
+          - service: orchestration
+            check: from orchestration.scheduler import build_jobs; build_jobs()
+          - service: mlflow
+            check: import mlflow.server
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f ${{ matrix.service }}/Dockerfile -t ${{ matrix.service }} .
+      - name: Service imports with only the packages in its image
+        run: docker run --rm ${{ matrix.service }} python -c "${{ matrix.check }}"
