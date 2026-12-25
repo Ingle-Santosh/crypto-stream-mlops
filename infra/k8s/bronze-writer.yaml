@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bronze-writer
+  namespace: crypto-stream-mlops
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bronze-writer
+  template:
+    metadata:
+      labels:
+        app: bronze-writer
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: bronze-writer
+          image: crypto-stream-mlops/streaming:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "streaming.src.bronze_writer"]
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "redpanda:9092"
+            - name: DATA_LAKE_ROOT
+              value: "/data/lake"
+            - name: METADATA_DB_PATH
+              value: "/data/lake/metadata.duckdb"
+            - name: LOG_JSON
+              value: "true"
+          volumeMounts:
+            - name: data
+              mountPath: /data/lake
+              subPath: data_lake
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: csm-data

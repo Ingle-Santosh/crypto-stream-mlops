@@ -5,6 +5,8 @@ metadata:
   namespace: crypto-stream-mlops
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: mlflow
@@ -13,6 +15,10 @@ spec:
       labels:
         app: mlflow
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
       containers:
         - name: mlflow
           image: crypto-stream-mlops/mlflow:latest
@@ -33,6 +39,14 @@ spec:
             limits:
               cpu: "1"
               memory: "1Gi"
+          volumeMounts:
+            - name: data
+              mountPath: /mlflow/mlruns
+              subPath: mlruns
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: csm-data
 ---
 apiVersion: v1
 kind: Service

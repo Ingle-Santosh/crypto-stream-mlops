@@ -1,0 +1,41 @@
+# At the repository root because kustomize only reads files below its own directory.
+# Usage: kubectl apply -k .
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: crypto-stream-mlops
+
+resources:
+  - infra/k8s/namespace.yaml
+  - infra/k8s/storage.yaml
+  - infra/k8s/redpanda.yaml
+  - infra/k8s/redis.yaml
+  - infra/k8s/mlflow.yaml
+  - infra/k8s/jobs.yaml
+  - infra/k8s/ingestion.yaml
+  - infra/k8s/bronze-writer.yaml
+  - infra/k8s/streaming.yaml
+  - infra/k8s/scheduler.yaml
+  - infra/k8s/inference.yaml
+  - infra/k8s/monitoring-exporter.yaml
+  - infra/k8s/prometheus.yaml
+  - infra/k8s/alertmanager.yaml
+  - infra/k8s/grafana.yaml
+
+configMapGenerator:
+  - name: prometheus-config
+    files:
+      - infra/monitoring/prometheus.yml
+      - infra/monitoring/alert-rules.yaml
+  - name: alertmanager-config
+    files:
+      - infra/monitoring/alertmanager.yml
+  - name: grafana-datasources
+    files:
+      - infra/monitoring/grafana/provisioning/datasources/prometheus.yaml
+  - name: grafana-dashboard-provider
+    files:
+      - infra/monitoring/grafana/provisioning/dashboards/dashboards.yaml
+  - name: grafana-dashboards
+    files:
+      - monitoring/dashboards/system_health.json
+      - monitoring/dashboards/market_intelligence.json

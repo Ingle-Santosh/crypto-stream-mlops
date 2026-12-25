@@ -13,6 +13,10 @@ spec:
       labels:
         app: ingestion
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
       containers:
         - name: ingestion
           image: crypto-stream-mlops/ingestion:latest

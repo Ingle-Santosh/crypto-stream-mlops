@@ -17,6 +17,10 @@ spec:
         prometheus.io/path: "/metrics"
         prometheus.io/port: "8000"
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
       containers:
         - name: inference
           image: crypto-stream-mlops/inference:latest
@@ -27,8 +31,6 @@ spec:
           env:
             - name: REDIS_HOST
               value: "redis"
-            - name: MLFLOW_TRACKING_URI
-              value: "http://mlflow:5000"
             - name: ROUTER_MODE
               value: "shadow"
             - name: LOG_JSON
@@ -52,6 +54,15 @@ spec:
             limits:
               cpu: "1"
               memory: "1536Mi"
+          volumeMounts:
+            - name: data
+              mountPath: /app/models
+              subPath: models
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: csm-data
 ---
 apiVersion: v1
 kind: Service

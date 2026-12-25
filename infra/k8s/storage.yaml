@@ -1,0 +1,13 @@
+# Data lake, models, reports, and MLflow files shared by several pods.
+# ReadWriteOnce works when all pods run on one node (kind, minikube, Docker Desktop).
+# On a multi-node cluster use a ReadWriteMany storage class instead.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: csm-data
+  namespace: crypto-stream-mlops
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 20Gi

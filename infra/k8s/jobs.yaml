@@ -1,0 +1,77 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: create-topics
+  namespace: crypto-stream-mlops
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: rpk
+          image: docker.redpanda.com/redpandadata/redpanda:v24.1.1
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              rpk cluster info --brokers redpanda:9092
+              existing=$(rpk topic list --brokers redpanda:9092)
+              create() {
+                echo "$existing" | grep -q "^$1 " || rpk topic create "$1" -p "$2" -r 1 --brokers redpanda:9092
+              }
+              create market.raw.kline.1m 3
+              create market.features.kline.1m 3
+              create market.dlq.kline.1m 1
+---
+# First run only: download history, build features, and train the first models
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bootstrap
+  namespace: crypto-stream-mlops
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: bootstrap
+          image: crypto-stream-mlops/orchestration:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args: ["python -m backfill.src.historical_loader && python -m orchestration.jobs.retrain"]
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - name: REDIS_HOST
+              value: "redis"
+            - name: DATA_LAKE_ROOT
+              value: "/data/lake"
+            - name: METADATA_DB_PATH
+              value: "/data/lake/metadata.duckdb"
+            - name: LOG_JSON
+              value: "true"
+            - name: MLFLOW_TRACKING_URI
+              value: "sqlite:////mlflow/mlruns/mlflow.db"
+          volumeMounts:
+            - name: data
+              mountPath: /data/lake
+              subPath: data_lake
+            - name: data
+              mountPath: /app/models
+              subPath: models
+            - name: data
+              mountPath: /app/reports
+              subPath: reports
+            - name: data
+              mountPath: /mlflow/mlruns
+              subPath: mlruns
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: csm-data

@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scheduler
+  namespace: crypto-stream-mlops
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: scheduler
+  template:
+    metadata:
+      labels:
+        app: scheduler
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: scheduler
+          image: crypto-stream-mlops/orchestration:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "orchestration.scheduler"]
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - name: REDIS_HOST
+              value: "redis"
+            - name: DATA_LAKE_ROOT
+              value: "/data/lake"
+            - name: METADATA_DB_PATH
+              value: "/data/lake/metadata.duckdb"
+            - name: LOG_JSON
+              value: "true"
+            - name: MLFLOW_TRACKING_URI
+              value: "sqlite:////mlflow/mlruns/mlflow.db"
+          volumeMounts:
+            - name: data
+              mountPath: /data/lake
+              subPath: data_lake
+            - name: data
+              mountPath: /app/models
+              subPath: models
+            - name: data
+              mountPath: /app/reports
+              subPath: reports
+            - name: data
+              mountPath: /mlflow/mlruns
+              subPath: mlruns
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2"
+              memory: "4Gi"
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: csm-data

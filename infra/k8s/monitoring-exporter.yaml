@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: monitoring-exporter
+  namespace: crypto-stream-mlops
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: monitoring-exporter
+  template:
+    metadata:
+      labels:
+        app: monitoring-exporter
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: monitoring-exporter
+          image: crypto-stream-mlops/monitoring:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "monitoring.src.exporter"]
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - name: REDIS_HOST
+              value: "redis"
+            - name: DATA_LAKE_ROOT
+              value: "/data/lake"
+            - name: METADATA_DB_PATH
+              value: "/data/lake/metadata.duckdb"
+            - name: LOG_JSON
+              value: "true"
+          ports:
+            - containerPort: 9108
+              name: metrics
+          volumeMounts:
+            - name: data
+              mountPath: /data/lake
+              subPath: data_lake
+              readOnly: true
+            - name: data
+              mountPath: /app/models
+              subPath: models
+              readOnly: true
+            - name: data
+              mountPath: /app/reports
+              subPath: reports
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: csm-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: monitoring-exporter
+  namespace: crypto-stream-mlops
+spec:
+  selector:
+    app: monitoring-exporter
+  ports:
+    - port: 9108
+      targetPort: 9108

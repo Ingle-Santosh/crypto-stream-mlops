@@ -5,6 +5,8 @@ metadata:
   namespace: crypto-stream-mlops
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: streaming-features
@@ -13,18 +15,33 @@ spec:
       labels:
         app: streaming-features
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
       containers:
         - name: streaming-features
           image: crypto-stream-mlops/streaming:latest
           imagePullPolicy: IfNotPresent
           command: ["python", "-m", "streaming.src.app"]
+          securityContext:
+            allowPrivilegeEscalation: false
           env:
             - name: KAFKA_BOOTSTRAP_SERVERS
               value: "redpanda:9092"
             - name: REDIS_HOST
               value: "redis"
+            - name: DATA_LAKE_ROOT
+              value: "/data/lake"
+            - name: METADATA_DB_PATH
+              value: "/data/lake/metadata.duckdb"
             - name: LOG_JSON
               value: "true"
+          volumeMounts:
+            - name: data
+              mountPath: /data/lake
+              subPath: data_lake
+              readOnly: true
           resources:
             requests:
               cpu: "250m"
@@ -32,3 +49,7 @@ spec:
             limits:
               cpu: "1"
               memory: "1Gi"
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: csm-data
