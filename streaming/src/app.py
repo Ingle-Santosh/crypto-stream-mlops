@@ -8,6 +8,7 @@ from confluent_kafka import Consumer, KafkaError, Producer
 import pandas as pd
 
 from common.config import get_settings
+from common.intervals import interval_to_ms
 from common.logging import configure_logging
 from ingestion.src.schemas.market import KlineSchema
 from streaming.src.features.pipeline import (
@@ -22,7 +23,8 @@ logger = configure_logging("streaming.feature_app")
 class RollingFeatureState:
     """Per-symbol rolling candle window computing streaming features identical to Gold batch."""
 
-    def __init__(self, window_size: int = 180):
+    def __init__(self, window_size: int = 180, interval: str = "1m"):
+        self.step_ms = interval_to_ms(interval)
         self.window_size = max(window_size, MIN_WARMUP_CANDLES + 30)
         self._buffers: dict[str, deque[dict]] = {}
 
@@ -30,24 +32,57 @@ class RollingFeatureState:
         if df.empty:
             return 0
         sym = symbol.upper()
-        tail = df.sort_values("open_time").tail(self.window_size)
-        buf = deque(tail.to_dict(orient="records"), maxlen=self.window_size)
-        self._buffers[sym] = buf
-        return len(buf)
+        self._buffers.pop(sym, None)
+        for row in df.sort_values("open_time").tail(self.window_size).to_dict(orient="records"):
+            self._append(sym, row)
+        return len(self._buffers[sym])
+
+    def _append(self, sym: str, kline: dict) -> bool:
+        """Add a candle, filling short gaps with flat candles exactly as the Silver layer does."""
+        buf = self._buffers.setdefault(sym, deque(maxlen=self.window_size))
+        if not buf:
+            buf.append(kline)
+            return True
+
+        last = buf[-1]
+        if kline["open_time"] < last["open_time"]:
+            return False
+        if kline["open_time"] == last["open_time"]:
+            buf[-1] = kline
+            return True
+
+        missing = (kline["open_time"] - last["open_time"]) // self.step_ms - 1
+        if missing >= MIN_WARMUP_CANDLES:
+            logger.warning("streaming_state_reset_after_gap", symbol=sym, missing_candles=missing)
+            buf.clear()
+        elif missing > 0:
+            logger.warning("streaming_gap_filled", symbol=sym, missing_candles=missing)
+            price = last["close_price"]
+            for i in range(1, missing + 1):
+                open_time = last["open_time"] + i * self.step_ms
+                buf.append(
+                    {
+                        "symbol": sym,
+                        "open_time": open_time,
+                        "close_time": open_time + self.step_ms - 1,
+                        "open_price": price,
+                        "high_price": price,
+                        "low_price": price,
+                        "close_price": price,
+                        "volume": 0.0,
+                        "trade_count": 0,
+                        "is_closed": True,
+                    }
+                )
+        buf.append(kline)
+        return True
 
     def update(self, kline: dict) -> dict[str, Any] | None:
         """Append a validated closed candle and return the latest feature dict (or None during warm-up)."""
         sym = str(kline["symbol"]).upper()
-        buf = self._buffers.setdefault(sym, deque(maxlen=self.window_size))
-
-        # Deduplicate / overwrite if same open_time arrives again
-        if buf and buf[-1]["open_time"] == kline["open_time"]:
-            buf[-1] = kline
-        elif buf and kline["open_time"] < buf[-1]["open_time"]:
-            # Ignore stale out-of-order candle
-            return None
-        else:
-            buf.append(kline)
+        if not self._append(sym, kline):
+            return None  # stale out-of-order candle
+        buf = self._buffers[sym]
 
         if len(buf) < MIN_WARMUP_CANDLES:
             return None
@@ -83,7 +118,10 @@ class StreamingFeatureApp:
         servers = bootstrap_servers or settings.kafka_bootstrap_servers
         self.input_topic = input_topic or settings.kafka_raw_kline_topic
         self.output_topic = output_topic or settings.kafka_feature_topic
-        self.state = RollingFeatureState(window_size=max(180, settings.sequence_length + 90))
+        self.state = RollingFeatureState(
+            window_size=max(180, settings.sequence_length + 90),
+            interval=settings.kline_interval,
+        )
         self.online_store = online_store
         self._running = True
 
@@ -115,7 +153,8 @@ class StreamingFeatureApp:
         bronze_dir: Path,
     ) -> None:
         for sym in symbols:
-            for root in (silver_dir, bronze_dir):
+            # Bronze is written live, so it is always at least as recent as Silver
+            for root in (bronze_dir, silver_dir):
                 sym_dir = root / sym.lower()
                 files = sorted(sym_dir.glob("*.parquet"))
                 if files:

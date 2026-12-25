@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from backfill.src.gap_detector import interval_to_ms
 from common.config import get_settings
+from common.intervals import interval_to_ms
 from common.logging import configure_logging
 from streaming.src.parquet_writer import BRONZE_COLUMNS
 

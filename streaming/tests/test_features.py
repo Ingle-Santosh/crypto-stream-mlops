@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from data_lake.src.gold_features import build_gold_dataset, run_gold_features
+from data_lake.src.gold_features import run_gold_features
 from data_lake.src.silver_transform import clean_bronze_to_silver, run_silver_transform
 from streaming.src.app import RollingFeatureState
 from streaming.src.features.imbalance import compute_candle_imbalance, compute_orderbook_imbalance
@@ -111,3 +111,25 @@ def test_silver_and_gold_pipeline_end_to_end(tmp_data_lake, sample_klines_factor
     assert len(gold_df) > 100
     assert not gold_df[FEATURE_COLUMNS].isna().any().any()
     assert set(gold_df["target_up"].unique()).issubset({0, 1})
+
+
+def test_streaming_matches_offline_features_across_a_gap(sample_klines_factory):
+    rows = sample_klines_factory(n=240, skip_indices=set(range(200, 220)))
+    state = RollingFeatureState(window_size=240)
+    online = None
+    for row in rows:
+        online = state.update(row)
+
+    silver = clean_bronze_to_silver(pd.DataFrame(rows), symbol="BTCUSDT")
+    offline = compute_kline_features(silver).iloc[-1]
+    for col in FEATURE_COLUMNS:
+        assert np.isclose(online[col], float(offline[col]), atol=1e-9), col
+
+
+def test_streaming_state_rewarms_after_a_long_gap(sample_klines_factory):
+    rows = sample_klines_factory(n=300, skip_indices=set(range(100, 200)))
+    state = RollingFeatureState()
+    results = [state.update(row) for row in rows]
+    assert results[99] is not None
+    assert results[100] is None
+    assert results[-1] is not None

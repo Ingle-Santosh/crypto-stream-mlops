@@ -6,17 +6,10 @@ import pandas as pd
 
 from backfill.src.metadata import MetadataStore
 from common.config import get_settings
+from common.intervals import interval_to_ms
 from common.logging import configure_logging
 
 logger = configure_logging("backfill.gap_detector")
-
-INTERVAL_MS_MAP = {
-    "1m": 60_000,
-    "3m": 180_000,
-    "5m": 300_000,
-    "15m": 900_000,
-    "1h": 3_600_000,
-}
 
 
 @dataclass(frozen=True)
@@ -26,12 +19,6 @@ class GapRange:
     end_ms: int
     missing_candles: int
     kind: str  # "internal" or "tail"
-
-
-def interval_to_ms(interval: str) -> int:
-    if interval not in INTERVAL_MS_MAP:
-        raise ValueError(f"Unsupported interval: {interval}")
-    return INTERVAL_MS_MAP[interval]
 
 
 def find_internal_gaps(
