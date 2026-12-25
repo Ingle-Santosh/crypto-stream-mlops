@@ -83,3 +83,20 @@ def test_feature_app_publishes_to_kafka_and_redis(monkeypatch, sample_klines_fac
     assert results[0] is None and results[-1] is not None
     assert len(app.producer.messages) == len(produced)
     assert store.get_online_features("BTCUSDT")["open_time"] == rows[-1]["open_time"]
+
+
+def test_feature_app_publishes_sequence_history_on_start(
+    monkeypatch, tmp_data_lake, sample_klines_factory
+):
+    monkeypatch.setattr(app_module, "Consumer", FakeConsumer)
+    monkeypatch.setattr(app_module, "Producer", FakeProducer)
+    settings = app_module.get_settings().model_copy(update={"data_lake_root": tmp_data_lake})
+    monkeypatch.setattr(app_module, "get_settings", lambda: settings)
+    rows = sample_klines_factory(n=150)
+    ParquetWriter(base_path=tmp_data_lake / "bronze").append_batch(rows)
+
+    store = OnlineFeatureStore(redis_client=fakeredis.FakeRedis(decode_responses=True))
+    StreamingFeatureApp(online_store=store)
+    sequence = store.get_online_sequence("BTCUSDT")
+    assert len(sequence) == store.sequence_length
+    assert sequence[-1]["open_time"] == rows[-1]["open_time"]

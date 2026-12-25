@@ -70,3 +70,10 @@ def test_redelivered_candle_is_not_duplicated_in_sequence():
     sequence = store.get_online_sequence("BTCUSDT")
     assert [r["open_time"] for r in sequence] == [60_000, 120_000]
     assert sequence[-1]["ret_1m"] == 0.5
+
+
+def test_sequence_restarts_after_a_long_outage():
+    store = OnlineFeatureStore(redis_client=fakeredis.FakeRedis(decode_responses=True))
+    for minute in (1, 2, 500):
+        store.write_online_features("BTCUSDT", _record(minute))
+    assert [r["open_time"] for r in store.get_online_sequence("BTCUSDT")] == [500 * 60_000]

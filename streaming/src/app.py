@@ -92,6 +92,10 @@ class RollingFeatureState:
         if latest[FEATURE_COLUMNS].isna().any():
             return None
 
+        return self._to_record(sym, latest)
+
+    @staticmethod
+    def _to_record(sym: str, latest: pd.Series) -> dict[str, Any]:
         record: dict[str, Any] = {
             "symbol": sym,
             "open_time": int(latest["open_time"]),
@@ -101,6 +105,15 @@ class RollingFeatureState:
         for col in FEATURE_COLUMNS:
             record[col] = float(latest[col])
         return record
+
+    def recent_records(self, symbol: str, count: int) -> list[dict[str, Any]]:
+        """Features for the newest buffered candles, for publishing after a restart."""
+        sym = symbol.upper()
+        buf = self._buffers.get(sym)
+        if not buf:
+            return []
+        features = compute_kline_features(pd.DataFrame(list(buf))).dropna(subset=FEATURE_COLUMNS)
+        return [self._to_record(sym, row) for _, row in features.tail(count).iterrows()]
 
 
 class StreamingFeatureApp:
@@ -164,7 +177,17 @@ class StreamingFeatureApp:
                     logger.info(
                         "streaming_state_seeded", symbol=sym, source=str(root), candles=seeded
                     )
+                    self._publish_seeded_sequence(sym)
                     break
+
+    def _publish_seeded_sequence(self, symbol: str) -> None:
+        """Give sequence models their history now instead of after sequence_length candles."""
+        try:
+            store = self._get_online_store()
+            records = self.state.recent_records(symbol, store.sequence_length)
+            store.write_sequence_snapshot(symbol, records)
+        except Exception as exc:
+            logger.warning("online_sequence_seed_failed", symbol=symbol, error=str(exc))
 
     def _get_online_store(self):
         if self.online_store is None:

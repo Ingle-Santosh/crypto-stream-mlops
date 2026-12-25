@@ -15,6 +15,8 @@ from streaming.src.features.pipeline import FEATURE_COLUMNS
 
 logger = configure_logging("feature_store")
 
+MAX_SEQUENCE_GAP_MS = 60 * 60_000
+
 
 @dataclass(frozen=True)
 class FeatureView:
@@ -107,7 +109,9 @@ class OnlineFeatureStore:
 
         pipe = self.client.pipeline()
         pipe.set(latest_key, payload, ex=self.ttl_seconds)
-        if record["open_time"] == current:
+        if current is not None and record["open_time"] - current > MAX_SEQUENCE_GAP_MS:
+            pipe.delete(seq_key)  # history from before a long outage is not a usable sequence
+        elif record["open_time"] == current:
             pipe.rpop(seq_key)  # redelivered candle replaces its previous version
         pipe.rpush(seq_key, payload)
         pipe.ltrim(seq_key, -self.sequence_length, -1)
