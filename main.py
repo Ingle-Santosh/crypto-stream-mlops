@@ -15,6 +15,7 @@ def main() -> None:
     parser.add_argument(
         "command",
         choices=[
+            "bootstrap",
             "ingest",
             "bronze",
             "stream-features",
@@ -36,7 +37,12 @@ def main() -> None:
     logger = configure_logging("cli")
     logger.info("running_command", command=args.command, environment=settings.environment)
 
-    if args.command == "ingest":
+    if args.command == "bootstrap":
+        from backfill.src.historical_loader import bootstrap_historical_data
+
+        if bootstrap_historical_data() == 0:
+            raise SystemExit("No historical candles were downloaded")
+    elif args.command == "ingest":
         from ingestion.src.main import stream_ingestion_engine
 
         asyncio.run(stream_ingestion_engine())

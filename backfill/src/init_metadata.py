@@ -9,11 +9,16 @@ from common.logging import configure_logging
 logger = configure_logging("backfill.init_metadata")
 
 
-def initialize_metadata(symbol: str | None = None) -> int | None:
+def initialize_metadata(
+    symbol: str | None = None,
+    bronze_dir: Path | None = None,
+    metadata: MetadataStore | None = None,
+) -> int | None:
     """Initialize ingestion_state watermark from existing Bronze Parquet partitions."""
     settings = get_settings()
     sym = (symbol or settings.primary_symbol).upper()
-    symbol_dir = settings.bronze_dir / sym.lower()
+    root = bronze_dir or settings.bronze_dir
+    symbol_dir = root / sym.lower()
 
     parquet_files = sorted(symbol_dir.glob("*.parquet"))
     if parquet_files:
@@ -22,14 +27,14 @@ def initialize_metadata(symbol: str | None = None) -> int | None:
             for p in parquet_files
         )
     else:
-        legacy_file = Path(settings.bronze_dir) / f"{sym.lower()}_90_days.parquet"
+        legacy_file = root / f"{sym.lower()}_90_days.parquet"
         if not legacy_file.exists():
             logger.warning("no_bronze_data_found", symbol=sym)
             return None
         df = pd.read_parquet(legacy_file, columns=["close_time"])
         max_close = int(df["close_time"].max())
 
-    metadata = MetadataStore()
+    metadata = metadata or MetadataStore()
     updated = metadata.upsert_latest_timestamp(
         symbol=sym,
         interval=settings.kline_interval,

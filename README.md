@@ -38,7 +38,8 @@ uv sync
 # 2. Start core infrastructure (Redpanda, Console, Redis, MLflow, Prometheus, Grafana)
 docker compose up -d redpanda redpanda-init redpanda-console redis mlflow prometheus grafana
 
-# 3. Inspect or heal Bronze data gaps
+# 3. Load history (first run only), then inspect or heal Bronze data gaps
+uv run python main.py bootstrap
 uv run python main.py detect-gaps
 uv run python main.py recover
 

@@ -1,4 +1,4 @@
-.PHONY: sync test lint infra-up infra-down apps-up gaps recover silver gold materialize train-xgb train-torch retrain drift serve exporter
+.PHONY: bootstrap ingest bronze stream-features sync test lint infra-up infra-down apps-up gaps recover silver gold materialize train-xgb train-torch retrain drift serve exporter
 
 PYTHON ?= uv run python
 PYTEST ?= uv run pytest
@@ -21,6 +21,9 @@ apps-up:
 
 infra-down:
 	docker compose --profile apps down
+
+bootstrap:
+	$(PYTHON) main.py bootstrap
 
 ingest:
 	$(PYTHON) main.py ingest

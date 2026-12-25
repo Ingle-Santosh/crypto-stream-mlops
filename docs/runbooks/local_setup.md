@@ -26,6 +26,12 @@ docker compose ps
 
 ## 3. Data Pipeline Operations
 
+### Load History (first run only)
+Downloads `BACKFILL_LOOKBACK_DAYS` of candles from Binance into Bronze:
+```powershell
+uv run python main.py bootstrap
+```
+
 ### Inspect & Heal Gaps
 ```powershell
 uv run python main.py detect-gaps

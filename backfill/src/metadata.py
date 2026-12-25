@@ -65,6 +65,8 @@ class MetadataStore:
         )
 
     def get_latest_timestamp(self, symbol: str, interval: str) -> int | None:
+        if not self.db_path.exists():
+            return None
         with self._connect(read_only=True) as conn:
             result = conn.execute(
                 """
@@ -123,7 +125,13 @@ class MetadataStore:
             return new_ts
 
     def show_all(self) -> pd.DataFrame:
+        if not self.db_path.exists():
+            return pd.DataFrame(columns=["symbol", "interval", "latest_timestamp", "updated_at"])
         with self._connect(read_only=True) as conn:
             return conn.execute(
-                "SELECT symbol, interval, latest_timestamp, updated_at FROM ingestion_state ORDER BY symbol, interval"
+                """
+                SELECT symbol, interval, latest_timestamp, updated_at
+                FROM ingestion_state
+                ORDER BY symbol, interval
+                """
             ).fetchdf()

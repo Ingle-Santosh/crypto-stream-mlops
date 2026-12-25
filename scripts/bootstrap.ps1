@@ -1,5 +1,12 @@
 $ErrorActionPreference = "Stop"
 
+# Native commands do not honour $ErrorActionPreference, so check every exit code
+function Invoke-Step([string]$Title, [scriptblock]$Command) {
+    Write-Host $Title -ForegroundColor Yellow
+    & $Command
+    if ($LASTEXITCODE -ne 0) { throw "Step failed (exit $LASTEXITCODE): $Title" }
+}
+
 Write-Host "=== Bootstrapping crypto-stream-mlops ===" -ForegroundColor Cyan
 
 if (-not (Test-Path ".env")) {
@@ -7,21 +14,22 @@ if (-not (Test-Path ".env")) {
     Write-Host "Created .env from .env.example" -ForegroundColor Green
 }
 
-Write-Host "1. Syncing Python environment with uv..." -ForegroundColor Yellow
-uv sync
+Invoke-Step "1. Syncing Python environment with uv..." { uv sync }
 
-Write-Host "2. Starting core infrastructure (Redpanda, Redis, MLflow, Prometheus, Grafana)..." -ForegroundColor Yellow
-docker compose up -d redpanda redpanda-init redpanda-console redis mlflow prometheus grafana
+Invoke-Step "2. Starting core infrastructure (Redpanda, Redis, MLflow, Prometheus, Grafana)..." {
+    docker compose up -d redpanda redpanda-init redpanda-console redis mlflow prometheus grafana
+}
 
-Write-Host "3. Building Silver and Gold datasets..." -ForegroundColor Yellow
-uv run python main.py silver
-uv run python main.py gold
+if (Test-Path "data_lake/bronze/*/*.parquet") {
+    Invoke-Step "3. Recovering missing Bronze candles..." { uv run python main.py recover }
+} else {
+    Invoke-Step "3. Downloading historical candles..." { uv run python main.py bootstrap }
+}
 
-Write-Host "4. Materializing online features to Redis..." -ForegroundColor Yellow
-uv run python main.py materialize
-
-Write-Host "5. Training Champion (XGBoost) and Challenger (PyTorch GRU) models..." -ForegroundColor Yellow
-uv run python main.py train-xgb
-uv run python main.py train-torch
+Invoke-Step "4. Building Silver dataset..." { uv run python main.py silver }
+Invoke-Step "5. Building Gold dataset..." { uv run python main.py gold }
+Invoke-Step "6. Materializing online features to Redis..." { uv run python main.py materialize }
+Invoke-Step "7. Training Champion (XGBoost)..." { uv run python main.py train-xgb }
+Invoke-Step "8. Training Challenger (PyTorch GRU)..." { uv run python main.py train-torch }
 
 Write-Host "=== Bootstrap complete! Start inference with: uv run python main.py serve ===" -ForegroundColor Green

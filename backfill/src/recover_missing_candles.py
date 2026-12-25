@@ -4,6 +4,7 @@ import time
 
 from backfill.src.gap_detector import GapRange, detect_all_gaps
 from backfill.src.historical_loader import fetch_klines, raw_klines_to_bronze_rows
+from backfill.src.init_metadata import initialize_metadata
 from backfill.src.metadata import MetadataStore
 from common.config import get_settings
 from common.logging import configure_logging
@@ -72,14 +73,22 @@ def recover_missing_candles(
     interval: str | None = None,
     bronze_dir: Path | None = None,
     include_tail: bool = True,
+    metadata: MetadataStore | None = None,
 ) -> int:
     """Detect and recover both internal Bronze partition gaps and tail lag."""
     settings = get_settings()
     sym = (symbol or settings.primary_symbol).upper()
     iv = interval or settings.kline_interval
 
-    metadata = MetadataStore()
+    metadata = metadata or MetadataStore()
     writer = ParquetWriter(base_path=bronze_dir) if bronze_dir else ParquetWriter()
+
+    if metadata.get_latest_timestamp(sym, iv) is None:
+        # Watermark lost but Bronze intact: rebuild it. No Bronze at all: nothing to recover from.
+        if initialize_metadata(symbol=sym, bronze_dir=bronze_dir, metadata=metadata) is None:
+            raise RuntimeError(
+                f"No Bronze data for {sym}. Run `python main.py bootstrap` to load history first."
+            )
 
     gaps = detect_all_gaps(
         symbol=sym,

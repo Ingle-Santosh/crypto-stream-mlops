@@ -1,10 +1,12 @@
 from datetime import datetime, timezone
 
 import pandas as pd
+import pytest
 
 from backfill.src.gap_detector import detect_tail_gap, find_internal_gaps
 from backfill.src.historical_loader import raw_klines_to_bronze_rows
 from backfill.src.metadata import MetadataStore
+from backfill.src.recover_missing_candles import recover_missing_candles
 from streaming.src.parquet_writer import ParquetWriter
 
 
@@ -79,3 +81,15 @@ def test_raw_klines_excludes_unclosed_candle():
     rows = raw_klines_to_bronze_rows(raw, symbol="BTCUSDT", now_ms=now_ms)
     assert len(rows) == 2
     assert all(r["close_time"] < now_ms for r in rows)
+
+
+def test_read_only_metadata_without_database_returns_none(tmp_path):
+    store = MetadataStore(db_path=tmp_path / "missing.duckdb", read_only=True)
+    assert store.get_latest_timestamp("BTCUSDT", "1m") is None
+    assert store.show_all().empty
+
+
+def test_recover_without_bronze_fails_loudly(tmp_data_lake):
+    store = MetadataStore(db_path=tmp_data_lake / "metadata.duckdb")
+    with pytest.raises(RuntimeError, match="bootstrap"):
+        recover_missing_candles(bronze_dir=tmp_data_lake / "bronze", metadata=store)
