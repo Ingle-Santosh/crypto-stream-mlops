@@ -1,7 +1,8 @@
 import math
+import secrets
 import time
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 
 from common.config import get_settings
@@ -61,8 +62,17 @@ def create_app(
     router: ModelRouter | None = None,
     online_store: OnlineFeatureStore | None = None,
     max_feature_age_seconds: float | None = None,
+    api_key: str | None = None,
 ) -> FastAPI:
     settings = get_settings()
+    expected_key = api_key or (settings.api_key.get_secret_value() if settings.api_key else None)
+
+    def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
+        if expected_key and not secrets.compare_digest(
+            (x_api_key or "").encode(), expected_key.encode()
+        ):
+            raise HTTPException(status_code=401, detail="Missing or invalid X-API-Key")
+
     max_age_s = max_feature_age_seconds or settings.max_feature_age_seconds
     app = FastAPI(
         title="Crypto Stream MLOps Inference API",
@@ -101,7 +111,7 @@ def create_app(
         model_router.reload_if_changed()
         return model_router.statuses()
 
-    @app.post("/predict", response_model=PredictResponse)
+    @app.post("/predict", response_model=PredictResponse, dependencies=[Depends(require_api_key)])
     def predict(request: PredictRequest) -> PredictResponse:
         model_router.reload_if_changed()
         if not model_router.is_ready:

@@ -75,8 +75,11 @@ Or run the one-step PowerShell bootstrap:
 | MLflow UI | http://localhost:5000 |
 | Prometheus | http://localhost:9090 |
 | Alertmanager | http://localhost:9093 |
-| Grafana (`admin`/`admin`) | http://localhost:3000 |
+| Grafana (`admin` / `GRAFANA_ADMIN_PASSWORD`, default `admin`) | http://localhost:3000 |
 | Custom Pipeline Exporter | http://localhost:9108/metrics |
+
+Compose publishes these ports on `127.0.0.1` only. Before exposing any of them, set `API_KEY`,
+`REDIS_PASSWORD`, and `GRAFANA_ADMIN_PASSWORD` in `.env`.
 
 ---
 

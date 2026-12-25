@@ -13,8 +13,8 @@ services:
       - --kafka-addr PLAINTEXT://0.0.0.0:9092,OUTSIDE://0.0.0.0:19092
       - --advertise-kafka-addr PLAINTEXT://redpanda:9092,OUTSIDE://localhost:${REDPANDA_EXTERNAL_PORT:-19092}
     ports:
-      - "${REDPANDA_PORT:-9092}:9092"
-      - "${REDPANDA_EXTERNAL_PORT:-19092}:19092"
+      - "127.0.0.1:${REDPANDA_PORT:-9092}:9092"
+      - "127.0.0.1:${REDPANDA_EXTERNAL_PORT:-19092}:19092"
     volumes:
       - redpanda_data:/var/lib/redpanda/data
     healthcheck:
@@ -44,7 +44,7 @@ services:
     entrypoint: /bin/sh
     command: -c "echo \"$$CONSOLE_CONFIG_FILE\" > /tmp/config.yml; /app/console --config.filepath=/tmp/config.yml"
     ports:
-      - "${REDPANDA_CONSOLE_PORT:-8080}:8080"
+      - "127.0.0.1:${REDPANDA_CONSOLE_PORT:-8080}:8080"
     environment:
       CONSOLE_CONFIG_FILE: |
         kafka:
@@ -57,9 +57,11 @@ services:
   redis:
     image: redis:7.2-alpine
     container_name: csm-redis
-    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru --appendonly yes
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru --appendonly yes --requirepass "${REDIS_PASSWORD:-}"
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-}
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -75,7 +77,7 @@ services:
       dockerfile: mlflow/Dockerfile
     container_name: csm-mlflow
     ports:
-      - "${MLFLOW_PORT:-5000}:5000"
+      - "127.0.0.1:${MLFLOW_PORT:-5000}:5000"
     volumes:
       - ./mlruns:/mlflow/mlruns
       - ./mlartifacts:/mlflow/mlartifacts
@@ -90,7 +92,7 @@ services:
     image: prom/prometheus:v2.54.1
     container_name: csm-prometheus
     ports:
-      - "${PROMETHEUS_PORT:-9090}:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infra/monitoring/alert-rules.yaml:/etc/prometheus/alert-rules.yaml:ro
@@ -107,7 +109,7 @@ services:
     image: prom/alertmanager:v0.27.0
     container_name: csm-alertmanager
     ports:
-      - "${ALERTMANAGER_PORT:-9093}:9093"
+      - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
     volumes:
       - ./infra/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
 
@@ -116,10 +118,10 @@ services:
     image: grafana/grafana:11.2.2
     container_name: csm-grafana
     ports:
-      - "${GRAFANA_PORT:-3000}:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana_data:/var/lib/grafana
@@ -171,6 +173,7 @@ services:
     environment:
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       REDIS_HOST: redis
+      REDIS_PORT: 6379
     volumes:
       - ./data_lake:/app/data_lake
     depends_on:
@@ -189,9 +192,10 @@ services:
     env_file: .env
     environment:
       REDIS_HOST: redis
+      REDIS_PORT: 6379
       MLFLOW_TRACKING_URI: http://mlflow:5000
     ports:
-      - "${INFERENCE_PORT:-8000}:8000"
+      - "127.0.0.1:${INFERENCE_PORT:-8000}:8000"
     volumes:
       - ./models:/app/models:ro
     depends_on:
@@ -209,6 +213,7 @@ services:
     env_file: .env
     environment:
       REDIS_HOST: redis
+      REDIS_PORT: 6379
       MLFLOW_TRACKING_URI: sqlite:////mlflow/mlruns/mlflow.db
       # Experiments record absolute artifact paths, so host and container runs need separate ones
       MLFLOW_EXPERIMENT_NAME: crypto-stream-mlops-scheduled
@@ -231,8 +236,10 @@ services:
     env_file: .env
     environment:
       REDIS_HOST: redis
+      REDIS_PORT: 6379
+      EXPORTER_PORT: 9108
     ports:
-      - "${EXPORTER_PORT:-9108}:9108"
+      - "127.0.0.1:${EXPORTER_PORT:-9108}:9108"
     volumes:
       - ./data_lake:/app/data_lake:ro
       - ./models:/app/models:ro

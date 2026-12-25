@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     redis_host: str = "localhost"
     redis_port: int = 6379
     redis_db: int = 0
+    redis_password: SecretStr | None = None
     feature_ttl_seconds: int = 3600
 
     # MLflow & Training
@@ -59,6 +60,8 @@ class Settings(BaseSettings):
 
     # Inference Router
     inference_port: int = 8000
+    # When set, /predict requires it in the X-API-Key header
+    api_key: SecretStr | None = None
     # A closed 1m candle is up to 60s old when the next one arrives; allow two missed candles
     max_feature_age_seconds: float = Field(default=180.0, gt=0)
     router_mode: Literal["champion", "challenger", "ab_split", "shadow"] = "shadow"

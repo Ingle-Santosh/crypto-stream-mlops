@@ -81,3 +81,13 @@ def test_symbol_without_a_model_is_rejected(client):
     features = {col: 0.1 for col in FEATURE_COLUMNS}
     response = client.post("/predict", json={"symbol": "ETHUSDT", "features": features})
     assert response.status_code == 404
+
+
+def test_api_key_is_required_when_configured(client, store):
+    app = create_app(router=client.app.state.router, online_store=store, api_key="s3cret")
+    secured = TestClient(app)
+    body = {"features": {col: 0.1 for col in FEATURE_COLUMNS}}
+    assert secured.post("/predict", json=body).status_code == 401
+    assert secured.post("/predict", json=body, headers={"X-API-Key": "nope"}).status_code == 401
+    assert secured.post("/predict", json=body, headers={"X-API-Key": "s3cret"}).status_code == 200
+    assert secured.get("/health").status_code == 200
