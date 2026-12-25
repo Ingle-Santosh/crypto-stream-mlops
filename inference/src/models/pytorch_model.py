@@ -8,7 +8,7 @@ import torch
 from common.config import get_settings
 from common.logging import configure_logging
 from streaming.src.features.pipeline import FEATURE_COLUMNS
-from training.pipelines.train_pytorch import CryptoSequenceNet
+from training.networks import CryptoSequenceNet
 
 logger = configure_logging("inference.pytorch")
 
