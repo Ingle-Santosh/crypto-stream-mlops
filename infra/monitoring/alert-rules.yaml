@@ -21,13 +21,13 @@ groups:
           description: "Run `python main.py recover` to heal {{ $value }} internal gap range(s)."
 
       - alert: FeatureDriftDetected
-        expr: csm_feature_drift_max_psi >= 0.25 or csm_feature_drift_detected == 1
+        expr: csm_feature_drift_detected == 1
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "Feature drift threshold breached for {{ $labels.symbol }}"
-          description: "Max PSI reached {{ $value }}. Trigger automated retraining job."
+          description: "One or more features moved beyond their training-period range. Run `python main.py retrain`."
 
       - alert: InferenceHighLatencyP99
         expr: histogram_quantile(0.99, sum(rate(csm_inference_latency_seconds_bucket[5m])) by (le, model_type)) > 0.2

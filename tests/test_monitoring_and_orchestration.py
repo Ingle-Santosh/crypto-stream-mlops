@@ -75,3 +75,19 @@ def test_orchestration_materialize_job(tmp_data_lake, sample_klines_factory):
     )
     assert res["silver_rows"] == 180
     assert res["materialized_steps"] == 20
+
+
+def test_ordinary_regime_changes_in_training_period_are_not_drift():
+    rng = np.random.default_rng(3)
+    # Each "day" has its own volatility level, as crypto returns do
+    levels = np.tile([0.5, 1.0, 2.0], 10)
+    ref_df = pd.DataFrame({"vol": np.concatenate([rng.normal(v, 0.1, 200) for v in levels])})
+    ref_df["dow_sin"] = np.repeat(np.sin(np.arange(30) % 7), 200)
+    stats = compute_reference_distribution(ref_df, ["vol", "dow_sin"], window_rows=200)
+
+    ordinary = evaluate_feature_drift(stats, ref_df.tail(200))
+    assert ordinary["overall_drift_detected"] is False
+    assert "dow_sin" not in ordinary["features"]
+
+    unusual = pd.DataFrame({"vol": rng.normal(9.0, 0.1, 200), "dow_sin": 0.0})
+    assert evaluate_feature_drift(stats, unusual)["overall_drift_detected"] is True

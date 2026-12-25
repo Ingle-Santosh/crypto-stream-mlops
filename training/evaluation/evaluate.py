@@ -13,6 +13,8 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
+from common.stats import DRIFT_WINDOW_ROWS, compute_psi
+
 
 @dataclass(frozen=True)
 class TimeSeriesSplit:
@@ -80,6 +82,7 @@ def compute_reference_distribution(
     df: pd.DataFrame,
     feature_columns: list[str],
     bins: int = 10,
+    window_rows: int = DRIFT_WINDOW_ROWS,
 ) -> dict[str, dict]:
     """Compute training-set reference quantile bin edges & proportions for PSI/KS drift checks."""
     stats: dict[str, dict] = {}
@@ -95,7 +98,13 @@ def compute_reference_distribution(
         proportions = (counts / max(1, counts.sum())).tolist()
         # Store compact sample (up to 5,000 points) for KS two-sample test
         sample_idx = np.linspace(0, len(values) - 1, min(len(values), 5000), dtype=int)
+        # How far ordinary windows of the training period sit from the full reference
+        window_psis = [
+            compute_psi(edges.tolist(), proportions, values[start : start + window_rows])
+            for start in range(0, len(values) - window_rows + 1, window_rows)
+        ]
         stats[col] = {
+            "psi_baseline": float(np.quantile(window_psis, 0.99)) if window_psis else 0.0,
             "mean": float(np.mean(values)),
             "std": float(np.std(values)),
             "bin_edges": [float(e) for e in edges],

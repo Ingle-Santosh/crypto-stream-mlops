@@ -9,37 +9,10 @@ from scipy.stats import ks_2samp
 
 from common.config import get_settings
 from common.logging import configure_logging
+from common.stats import CALENDAR_FEATURES, DRIFT_WINDOW_ROWS, compute_psi
 from feature_store.src.sources import get_gold_kline_source
 
 logger = configure_logging("monitoring.drift")
-
-
-def compute_psi(
-    bin_edges: list[float],
-    expected_proportions: list[float],
-    actual_values: np.ndarray,
-    eps: float = 1e-6,
-) -> float:
-    """Compute Population Stability Index (PSI) between reference bins and actual values."""
-    vals = np.asarray(actual_values, dtype=float)
-    vals = vals[np.isfinite(vals)]
-    if len(vals) == 0 or len(bin_edges) < 2:
-        return 0.0
-
-    edges = np.asarray(bin_edges, dtype=float).copy()
-    edges[0] = -np.inf
-    edges[-1] = np.inf
-
-    actual_counts, _ = np.histogram(vals, bins=edges)
-    actual_props = actual_counts / max(1, actual_counts.sum())
-    expected = np.asarray(expected_proportions, dtype=float)
-
-    n = min(len(expected), len(actual_props))
-    exp_p = np.clip(expected[:n], eps, 1.0)
-    act_p = np.clip(actual_props[:n], eps, 1.0)
-
-    psi = float(np.sum((act_p - exp_p) * np.log(act_p / exp_p)))
-    return round(max(0.0, psi), 6)
 
 
 def evaluate_feature_drift(
@@ -52,9 +25,10 @@ def evaluate_feature_drift(
     feature_reports: dict[str, dict[str, Any]] = {}
     drifted_features: list[str] = []
     psi_values: list[float] = []
+    psi_ratios: list[float] = []
 
     for col, ref in reference_stats.items():
-        if col not in current_df.columns:
+        if col not in current_df.columns or col in CALENDAR_FEATURES:
             continue
         actual = current_df[col].dropna().to_numpy(dtype=float)
         if len(actual) < 10:
@@ -71,12 +45,17 @@ def evaluate_feature_drift(
         else:
             ks_stat, ks_pvalue = 0.0, 1.0
 
-        is_drifted = psi >= psi_threshold
+        # A single day never matches a multi-month reference exactly, so the limit is what
+        # days inside the training period themselves scored
+        limit = max(psi_threshold, float(ref.get("psi_baseline", 0.0)))
+        psi_ratios.append(psi / limit)
+        is_drifted = psi >= limit
         if is_drifted:
             drifted_features.append(col)
 
         feature_reports[col] = {
             "psi": psi,
+            "psi_limit": round(limit, 6),
             "ks_statistic": ks_stat,
             "ks_pvalue": ks_pvalue,
             "ks_significant": ks_pvalue < ks_alpha,
@@ -87,12 +66,12 @@ def evaluate_feature_drift(
 
     max_psi = round(max(psi_values), 6) if psi_values else 0.0
     mean_psi = round(float(np.mean(psi_values)), 6) if psi_values else 0.0
-    # Flag overall drift if >= 20% of monitored features breach PSI or max PSI >= 1.5x threshold
+    # Flag overall drift if >= 20% of monitored features breach PSI or any PSI >= 1.5x its limit
     overall_drift = (
         len(drifted_features) >= max(1, int(0.2 * len(feature_reports)))
         if feature_reports
         else False
-    ) or (max_psi >= psi_threshold * 1.5)
+    ) or (max(psi_ratios, default=0.0) >= 1.5)
 
     return {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -114,7 +93,7 @@ def generate_drift_report(
     gold_dir: Path | None = None,
     models_dir: Path | None = None,
     reports_dir: Path | None = None,
-    recent_window_rows: int = 1440,
+    recent_window_rows: int = DRIFT_WINDOW_ROWS,
 ) -> dict[str, Any]:
     """Compare recent Gold feature window against training reference stats and persist JSON report."""
     settings = get_settings()

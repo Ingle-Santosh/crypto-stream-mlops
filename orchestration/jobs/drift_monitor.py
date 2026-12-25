@@ -4,6 +4,7 @@ from typing import Any
 
 from common.config import get_settings
 from common.logging import configure_logging
+from common.stats import DRIFT_WINDOW_ROWS
 from monitoring.src.drift_reporter import generate_drift_report
 
 logger = configure_logging("orchestration.drift_monitor")
@@ -14,7 +15,7 @@ def run_drift_monitor(
     gold_dir: Path | None = None,
     models_dir: Path | None = None,
     reports_dir: Path | None = None,
-    recent_window_rows: int = 1440,
+    recent_window_rows: int = DRIFT_WINDOW_ROWS,
 ) -> dict[str, Any]:
     """Run scheduled feature drift inspection and return the drift report."""
     sym = (symbol or get_settings().primary_symbol).upper()
