@@ -91,3 +91,14 @@ def test_ordinary_regime_changes_in_training_period_are_not_drift():
 
     unusual = pd.DataFrame({"vol": rng.normal(9.0, 0.1, 200), "dow_sin": 0.0})
     assert evaluate_feature_drift(stats, unusual)["overall_drift_detected"] is True
+
+
+def test_values_far_beyond_the_top_bin_are_drift():
+    rng = np.random.default_rng(5)
+    # The most volatile training days already fill only the top bins, saturating PSI
+    levels = np.tile([1.0, 2.0, 10.0], 10)
+    ref_df = pd.DataFrame({"vol": np.concatenate([rng.normal(v, 0.1, 200) for v in levels])})
+    stats = compute_reference_distribution(ref_df, ["vol"], window_rows=200)
+
+    extreme = pd.DataFrame({"vol": rng.normal(60.0, 0.1, 200)})
+    assert evaluate_feature_drift(stats, extreme)["overall_drift_detected"] is True

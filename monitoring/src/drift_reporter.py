@@ -15,6 +15,19 @@ from feature_store.src.sources import get_gold_kline_source
 logger = configure_logging("monitoring.drift")
 
 
+# How far beyond the training-period range the mean absolute value may move
+MAGNITUDE_TOLERANCE = 1.5
+
+
+def _magnitude_breached(values: np.ndarray, magnitude_range: list[float] | None) -> bool:
+    """Catch shifts past the outermost PSI bin, where PSI no longer grows with distance."""
+    if not magnitude_range:
+        return False
+    low, high = magnitude_range
+    magnitude = float(np.mean(np.abs(values)))
+    return magnitude > high * MAGNITUDE_TOLERANCE or magnitude < low / MAGNITUDE_TOLERANCE
+
+
 def evaluate_feature_drift(
     reference_stats: dict[str, dict[str, Any]],
     current_df: pd.DataFrame,
@@ -26,6 +39,7 @@ def evaluate_feature_drift(
     drifted_features: list[str] = []
     psi_values: list[float] = []
     psi_ratios: list[float] = []
+    magnitude_breaches = 0
 
     for col, ref in reference_stats.items():
         if col not in current_df.columns or col in CALENDAR_FEATURES:
@@ -49,7 +63,9 @@ def evaluate_feature_drift(
         # days inside the training period themselves scored
         limit = max(psi_threshold, float(ref.get("psi_baseline", 0.0)))
         psi_ratios.append(psi / limit)
-        is_drifted = psi >= limit
+        out_of_range = _magnitude_breached(actual, ref.get("magnitude_range"))
+        magnitude_breaches += out_of_range
+        is_drifted = psi >= limit or out_of_range
         if is_drifted:
             drifted_features.append(col)
 
@@ -59,6 +75,7 @@ def evaluate_feature_drift(
             "ks_statistic": ks_stat,
             "ks_pvalue": ks_pvalue,
             "ks_significant": ks_pvalue < ks_alpha,
+            "magnitude_out_of_range": out_of_range,
             "drifted": is_drifted,
             "ref_mean": round(float(ref.get("mean", 0.0)), 6),
             "cur_mean": round(float(np.mean(actual)), 6),
@@ -66,12 +83,12 @@ def evaluate_feature_drift(
 
     max_psi = round(max(psi_values), 6) if psi_values else 0.0
     mean_psi = round(float(np.mean(psi_values)), 6) if psi_values else 0.0
-    # Flag overall drift if >= 20% of monitored features breach PSI or any PSI >= 1.5x its limit
+    # Flag overall drift if >= 20% of monitored features breach PSI any PSI >= 1.5x its limit, or any magnitude breach
     overall_drift = (
         len(drifted_features) >= max(1, int(0.2 * len(feature_reports)))
         if feature_reports
         else False
-    ) or (max(psi_ratios, default=0.0) >= 1.5)
+    ) or max(psi_ratios, default=0.0) >= 1.5 or magnitude_breaches > 0
 
     return {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),

@@ -99,12 +99,17 @@ def compute_reference_distribution(
         # Store compact sample (up to 5,000 points) for KS two-sample test
         sample_idx = np.linspace(0, len(values) - 1, min(len(values), 5000), dtype=int)
         # How far ordinary windows of the training period sit from the full reference
-        window_psis = [
-            compute_psi(edges.tolist(), proportions, values[start : start + window_rows])
+        windows = [
+            values[start : start + window_rows]
             for start in range(0, len(values) - window_rows + 1, window_rows)
         ]
+        window_psis = [compute_psi(edges.tolist(), proportions, w) for w in windows]
+        window_magnitudes = [float(np.mean(np.abs(w))) for w in windows]
         stats[col] = {
             "psi_baseline": float(np.quantile(window_psis, 0.99)) if window_psis else 0.0,
+            "magnitude_range": (
+                [min(window_magnitudes), max(window_magnitudes)] if windows else None
+            ),
             "mean": float(np.mean(values)),
             "std": float(np.std(values)),
             "bin_edges": [float(e) for e in edges],
