@@ -14,6 +14,7 @@ __pycache__/
 data_lake/bronze/
 data_lake/silver/
 data_lake/gold/
+data_lake/predictions/
 data_lake/*.duckdb
 data_lake/*.duckdb.wal
 data_lake/*.tmp

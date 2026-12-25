@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 import signal
 import time
 
@@ -48,6 +49,28 @@ FEATURE_DRIFT_DETECTED = Gauge(
     "1 if overall feature drift threshold breached, else 0",
     ["symbol"],
 )
+
+LIVE_METRICS = {
+    metric: Gauge(f"csm_live_{metric}", description, ["symbol", "model_type"])
+    for metric, description in {
+        "roc_auc": "ROC AUC of served predictions against realised moves",
+        "log_loss": "Log loss of served predictions against realised moves",
+        "signal_hit_rate": "Share of LONG/SHORT signals that moved the predicted way",
+        "evaluated_predictions": "Served predictions whose outcome is known",
+    }.items()
+}
+
+
+def collect_live_performance(symbol: str) -> None:
+    """Export the newest version of each model from the latest evaluation report."""
+    path = get_settings().reports_dir / f"live_performance_{symbol.lower()}.json"
+    if not path.exists():
+        return
+    models = json.loads(path.read_text(encoding="utf-8"))["models"].values()
+    for model in sorted(models, key=lambda m: m["last_feature_close_time"]):
+        for metric, gauge in LIVE_METRICS.items():
+            if model[metric] is not None:
+                gauge.labels(symbol=symbol, model_type=model["model_type"]).set(model[metric])
 
 
 def collect_metrics_once(symbol: str | None = None) -> dict[str, float]:
@@ -101,6 +124,12 @@ def collect_metrics_once(symbol: str | None = None) -> dict[str, float]:
         logger.debug("exporter_drift_skipped_no_reference_stats")
     except Exception as exc:
         logger.warning("exporter_drift_check_failed", error=str(exc))
+
+    # 4. Realised performance of served predictions
+    try:
+        collect_live_performance(sym)
+    except Exception as exc:
+        logger.warning("exporter_live_performance_failed", error=str(exc))
 
     return snapshot
 

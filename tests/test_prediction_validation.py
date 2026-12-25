@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from feature_store.src.feature_views import OnlineFeatureStore
+from feature_store.src.prediction_log import PredictionLog
 from inference.src.main import create_app
 from inference.src.models.pytorch_model import PyTorchSequencePredictor
 from inference.src.models.router import ModelRouter
@@ -52,6 +53,10 @@ def test_fresh_features_are_served_with_their_timestamp(client, store):
     response = client.post("/predict", json={"symbol": "BTCUSDT"})
     assert response.status_code == 200
     assert response.json()["feature_close_time"] == record["close_time"]
+
+    [(_, logged)] = PredictionLog(store.client).read()
+    assert logged["feature_close_time"] == record["close_time"]
+    assert logged["signal"] == "LONG"
 
 
 def test_stale_features_are_rejected(client, store):

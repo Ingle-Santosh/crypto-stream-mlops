@@ -2,11 +2,12 @@ import math
 import time
 
 from fastapi import FastAPI, HTTPException, Response
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 
 from common.config import get_settings
 from common.logging import configure_logging
 from feature_store.src.feature_views import OnlineFeatureStore
+from feature_store.src.prediction_log import PredictionLog
 from inference.src.models.pytorch_model import SequenceTooShortError
 from inference.src.models.router import ModelRouter
 from inference.src.schemas.prediction import (
@@ -17,6 +18,33 @@ from inference.src.schemas.prediction import (
 )
 
 logger = configure_logging("inference.api")
+
+
+PREDICTION_LOG_FAILURES = Counter(
+    "csm_prediction_log_failures_total", "Predictions served but not recorded for evaluation"
+)
+
+
+def loggable_predictions(response: PredictResponse) -> list[dict]:
+    """Flatten the primary and shadow predictions into one record each."""
+    records = []
+    for role, prediction in (("primary", response), ("shadow", response.shadow)):
+        if prediction is None:
+            continue
+        records.append(
+            {
+                "symbol": response.symbol,
+                "feature_close_time": response.feature_close_time,
+                "served_at_ms": int(time.time() * 1000),
+                "role": role,
+                "model_type": prediction.model_type,
+                "model_version": prediction.model_version,
+                "horizon_minutes": prediction.horizon_minutes,
+                "probability_up": prediction.probability_up,
+                "signal": prediction.signal,
+            }
+        )
+    return records
 
 
 def invalid_features(row: dict, required: list[str]) -> list[str]:
@@ -44,6 +72,8 @@ def create_app(
 
     model_router = router or ModelRouter()
     feature_store = online_store or OnlineFeatureStore()
+
+    prediction_log = PredictionLog(feature_store.client)
 
     app.state.router = model_router
     app.state.feature_store = feature_store
@@ -123,7 +153,7 @@ def create_app(
                 )
 
         try:
-            return model_router.predict(
+            response = model_router.predict(
                 symbol=sym,
                 features=features,
                 sequence=sequence,
@@ -135,6 +165,15 @@ def create_app(
         except Exception as exc:
             logger.error("prediction_failed", symbol=sym, error=str(exc))
             raise HTTPException(status_code=500, detail="Prediction failed") from exc
+
+        # Only live features can later be matched with what the market did
+        if source == "redis":
+            try:
+                prediction_log.append(loggable_predictions(response))
+            except Exception as exc:
+                PREDICTION_LOG_FAILURES.inc()
+                logger.warning("prediction_log_failed", symbol=sym, error=str(exc))
+        return response
 
     @app.get("/metrics")
     def metrics() -> Response:

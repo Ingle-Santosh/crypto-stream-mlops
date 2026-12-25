@@ -132,6 +132,10 @@ class ModelRouter:
             ),
         ]
 
+    def _horizon(self, role: str) -> int:
+        metadata = getattr(self, role).metadata
+        return int(metadata.get("horizon_minutes", get_settings().prediction_horizon_minutes))
+
     def _run_model(
         self,
         role: Literal["champion", "challenger"],
@@ -227,6 +231,7 @@ class ModelRouter:
                     probability_up=round(s_prob, 6),
                     signal=s_signal,
                     latency_ms=round(s_ms, 3),
+                    horizon_minutes=self._horizon(shadow_role),
                     agrees_with_primary=agrees,
                 )
             except Exception as exc:
@@ -244,6 +249,7 @@ class ModelRouter:
             confidence=confidence,
             latency_ms=round(latency_ms, 3),
             feature_source=feature_source,
+            horizon_minutes=self._horizon(primary_role),
             feature_close_time=features.get("close_time"),
             shadow=shadow_result,
         )

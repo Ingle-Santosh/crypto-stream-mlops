@@ -27,6 +27,7 @@ def main() -> None:
             "train-xgb",
             "train-torch",
             "drift",
+            "evaluate-predictions",
             "retrain",
             "serve",
         ],
@@ -92,6 +93,11 @@ def main() -> None:
         from orchestration.jobs.drift_monitor import run_drift_monitor
 
         run_drift_monitor()
+    elif args.command == "evaluate-predictions":
+        from orchestration.jobs.evaluate_predictions import run_prediction_evaluation
+
+        for symbol in settings.symbol_list:
+            run_prediction_evaluation(symbol=symbol)
     elif args.command == "retrain":
         from orchestration.jobs.retrain import run_retraining_pipeline
 
