@@ -1,6 +1,6 @@
 # Crypto Stream MLOps
 
-An end-to-end real-time cryptocurrency streaming and MLOps platform built on **1-minute OHLCV klines** (`BTCUSDT`, multi-symbol ready):
+An end-to-end real-time cryptocurrency streaming and MLOps platform built on **1-minute OHLCV klines** (`BTCUSDT`; the data pipeline handles several symbols, models are trained for the first one):
 
 **Binance WebSocket/REST → Redpanda → Medallion Parquet Lake (Bronze / Silver / Gold) → Shared Feature Pipeline → Redis Feature Store → XGBoost & PyTorch GRU (MLflow Registry) → FastAPI Champion/Challenger/Shadow Router → Drift Detection + Prometheus & Grafana**
 

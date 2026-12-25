@@ -54,4 +54,4 @@ flowchart TD
 ## 3. Extension Points (v2)
 
 - **Order-Book & Tick Microstructure**: `streaming/src/agents/agg_trade_agent.py`, `book_ticker_agent.py`, and `compute_orderbook_imbalance()` provide typed extension hooks for L1/tick streams.
-- **Multi-Symbol Scaling**: Set `SYMBOLS=BTCUSDT,ETHUSDT,SOLUSDT` in `.env` — WebSocket URL builder, Parquet partitioner, Silver/Gold builders, and Redis keys are all symbol-scoped.
+- **Multi-Symbol Scaling**: Set `SYMBOLS=BTCUSDT,ETHUSDT,SOLUSDT` in `.env` — WebSocket URL builder, Parquet partitioner, Silver/Gold builders, Redis keys, and the data CLI commands are all symbol-scoped. Training and serving still cover only the first symbol: there is one model per role, and the API returns 404 for symbols it was not trained on.

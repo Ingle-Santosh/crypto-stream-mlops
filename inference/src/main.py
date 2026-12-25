@@ -78,6 +78,11 @@ def create_app(
             raise HTTPException(status_code=503, detail="No models loaded for inference")
 
         sym = request.symbol.upper()
+        if model_router.symbols and sym not in model_router.symbols:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No model for {sym}. Available: {', '.join(sorted(model_router.symbols))}",
+            )
         features = request.features
         sequence = request.sequence
         source: str = "request"

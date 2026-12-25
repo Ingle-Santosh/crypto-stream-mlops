@@ -102,6 +102,12 @@ class ModelRouter:
         return self.champion.is_loaded or self.challenger.is_loaded
 
     @property
+    def symbols(self) -> set[str]:
+        """Symbols the loaded models were trained on."""
+        loaded = [m for m in (self.champion, self.challenger) if m.is_loaded]
+        return {m.metadata["symbol"].upper() for m in loaded if m.metadata.get("symbol")}
+
+    @property
     def required_features(self) -> list[str]:
         loaded = [m for m in (self.champion, self.challenger) if m.is_loaded]
         return list(dict.fromkeys(col for m in loaded for col in m.feature_columns))

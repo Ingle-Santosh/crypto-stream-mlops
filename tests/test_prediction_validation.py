@@ -27,6 +27,7 @@ def store():
 def client(tmp_path, store):
     champion = XGBoostPredictor(model_dir=tmp_path)
     champion.model = FixedProbabilityModel()
+    champion.metadata = {"symbol": "BTCUSDT"}
     router = ModelRouter(
         champion=champion,
         challenger=PyTorchSequencePredictor(model_dir=tmp_path),
@@ -69,3 +70,9 @@ def test_incomplete_request_features_are_rejected(client):
 def test_complete_request_features_are_accepted(client):
     features = {col: 0.1 for col in FEATURE_COLUMNS}
     assert client.post("/predict", json={"features": features}).status_code == 200
+
+
+def test_symbol_without_a_model_is_rejected(client):
+    features = {col: 0.1 for col in FEATURE_COLUMNS}
+    response = client.post("/predict", json={"symbol": "ETHUSDT", "features": features})
+    assert response.status_code == 404

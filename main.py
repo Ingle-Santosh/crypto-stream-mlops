@@ -40,8 +40,9 @@ def main() -> None:
     if args.command == "bootstrap":
         from backfill.src.historical_loader import bootstrap_historical_data
 
-        if bootstrap_historical_data() == 0:
-            raise SystemExit("No historical candles were downloaded")
+        for symbol in settings.symbol_list:
+            if bootstrap_historical_data(symbol=symbol) == 0:
+                raise SystemExit(f"No historical candles were downloaded for {symbol}")
     elif args.command == "ingest":
         from ingestion.src.main import stream_ingestion_engine
 
@@ -57,23 +58,28 @@ def main() -> None:
     elif args.command == "detect-gaps":
         from backfill.src.gap_detector import detect_all_gaps
 
-        detect_all_gaps()
+        for symbol in settings.symbol_list:
+            detect_all_gaps(symbol=symbol)
     elif args.command == "recover":
         from backfill.src.recover_missing_candles import recover_missing_candles
 
-        recover_missing_candles()
+        for symbol in settings.symbol_list:
+            recover_missing_candles(symbol=symbol)
     elif args.command == "silver":
         from data_lake.src.silver_transform import run_silver_transform
 
-        run_silver_transform()
+        for symbol in settings.symbol_list:
+            run_silver_transform(symbol=symbol)
     elif args.command == "gold":
         from data_lake.src.gold_features import run_gold_features
 
-        run_gold_features()
+        for symbol in settings.symbol_list:
+            run_gold_features(symbol=symbol)
     elif args.command == "materialize":
         from orchestration.jobs.materialize_features import run_materialization
 
-        run_materialization()
+        for symbol in settings.symbol_list:
+            run_materialization(symbol=symbol)
     elif args.command == "train-xgb":
         from training.pipelines.train_xgboost import train_xgboost_pipeline
 
