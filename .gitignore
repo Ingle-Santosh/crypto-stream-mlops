@@ -5,10 +5,10 @@ __pycache__/
 
 .env
 
-mlruns/
-mlartifacts/
-models/
-reports/
+/mlruns/
+/mlartifacts/
+/models/
+/reports/
 
 # Ignore data artifacts in data_lake while keeping data_lake/src/ tracked
 data_lake/bronze/
