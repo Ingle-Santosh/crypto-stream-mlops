@@ -1,3 +1,4 @@
+import mlflow
 import numpy as np
 
 from data_lake.src.gold_features import run_gold_features
@@ -60,6 +61,8 @@ def test_xgboost_and_pytorch_training_end_to_end(tmp_path, tmp_data_lake, sample
     assert (models_dir / "xgboost" / "model.json").exists()
     assert (models_dir / "xgboost" / "reference_stats.json").exists()
     assert 0.0 <= xgb_res["test_metrics"]["roc_auc"] <= 1.0
+    artifact_uri = mlflow.get_run(xgb_res["run_id"]).info.artifact_uri
+    assert tmp_path.resolve().as_uri() in artifact_uri
 
     torch_res = train_pytorch_pipeline(
         symbol="BTCUSDT",

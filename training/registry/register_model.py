@@ -14,11 +14,16 @@ logger = configure_logging("training.registry")
 def configure_mlflow(tracking_uri: str | None = None, experiment_name: str | None = None) -> str:
     settings = get_settings()
     uri = tracking_uri or settings.mlflow_tracking_uri
+    name = experiment_name or settings.mlflow_experiment_name
+    mlflow.set_tracking_uri(uri)
     if uri.startswith("sqlite:///"):
         db_file = Path(uri.replace("sqlite:///", ""))
         db_file.parent.mkdir(parents=True, exist_ok=True)
-    mlflow.set_tracking_uri(uri)
-    mlflow.set_experiment(experiment_name or settings.mlflow_experiment_name)
+        # MLflow otherwise defaults to ./mlruns, regardless of where the database lives
+        if mlflow.get_experiment_by_name(name) is None:
+            artifact_dir = db_file.parent.resolve() / "artifacts" / name
+            mlflow.create_experiment(name, artifact_location=artifact_dir.as_uri())
+    mlflow.set_experiment(name)
     return uri
 
 
