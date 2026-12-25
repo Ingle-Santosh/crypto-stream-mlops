@@ -61,6 +61,7 @@ def run_backtest(
 
     return {
         "bt_total_return": round(float(equity[-1] - 1.0), 6),
+        "bt_buy_hold_return": round(float(np.exp(np.sum(sampled_rets)) - 1.0), 6),
         "bt_sharpe": round(float(sharpe), 4),
         "bt_sortino": round(float(sortino), 4),
         "bt_max_drawdown": round(float(max_drawdown), 6),

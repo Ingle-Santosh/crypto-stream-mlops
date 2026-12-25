@@ -156,7 +156,8 @@ class ModelRouter:
             )
         elif mode == "ab_split":
             choose_challenger = (
-                self.challenger.can_predict(sequence)
+                self.challenger.gate_passed
+                and self.challenger.can_predict(sequence)
                 and random.random() < self.ab_challenger_weight
             )
             primary_role = "challenger" if choose_challenger else (

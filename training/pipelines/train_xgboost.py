@@ -5,7 +5,6 @@ from typing import Any
 
 import mlflow
 import mlflow.xgboost
-import pandas as pd
 from xgboost import XGBClassifier
 
 from common.config import get_settings
@@ -18,9 +17,24 @@ from training.evaluation.evaluate import (
     compute_reference_distribution,
     purged_time_split,
 )
-from training.registry.register_model import configure_mlflow, register_and_evaluate_promotion
+from training.evaluation.gate import base_rate_log_loss, evaluate_gate
+from training.registry.register_model import configure_mlflow, register_candidate
+from training.registry.serving_bundle import install_bundle
 
 logger = configure_logging("training.xgboost")
+
+
+def _incumbent_log_loss(serving_dir: Path, x_test, y_test) -> float | None:
+    """Score the currently served model on the candidate's test fold."""
+    model_path = serving_dir / "model.json"
+    if not model_path.exists():
+        return None
+    incumbent = XGBClassifier()
+    incumbent.load_model(str(model_path))
+    if incumbent.get_booster().feature_names != list(x_test.columns):
+        return None
+    probs = incumbent.predict_proba(x_test)[:, 1]
+    return compute_classification_metrics(y_test, probs)["log_loss"]
 
 
 def train_xgboost_pipeline(
@@ -32,11 +46,14 @@ def train_xgboost_pipeline(
     max_depth: int = 5,
     learning_rate: float = 0.03,
     register_model: bool = True,
+    enforce_gate: bool = True,
 ) -> dict[str, Any]:
     """Train an XGBoost directional classifier with purged walk-forward split and MLflow logging."""
     settings = get_settings()
     sym = (symbol or settings.primary_symbol).upper()
-    out_dir = (models_dir or settings.models_dir) / "xgboost"
+    models_root = models_dir or settings.models_dir
+    serving_dir = models_root / "xgboost"
+    out_dir = models_root / "candidates" / "xgboost"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     source = get_gold_kline_source(gold_dir=gold_dir)
@@ -87,6 +104,14 @@ def train_xgboost_pipeline(
             horizon_minutes=horizon,
         )
 
+        gate = evaluate_gate(
+            test_metrics,
+            bt_metrics,
+            baseline_log_loss=base_rate_log_loss(y_train, y_test),
+            incumbent_log_loss=_incumbent_log_loss(serving_dir, x_test, y_test),
+            min_backtest_return=settings.promotion_min_backtest_return,
+        )
+
         mlflow.log_params(
             {
                 "model_type": "xgboost",
@@ -95,6 +120,7 @@ def train_xgboost_pipeline(
                 "train_rows": len(split.train),
                 "val_rows": len(split.val),
                 "test_rows": len(split.test),
+                "gate_passed": gate.passed,
                 "num_features": len(FEATURE_COLUMNS),
                 **params,
             }
@@ -133,6 +159,7 @@ def train_xgboost_pipeline(
             "test_metrics": test_metrics,
             "backtest_metrics": bt_metrics,
             "feature_importances": importances,
+            "gate": {"passed": gate.passed, "reasons": gate.reasons},
         }
         (out_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
         (out_dir / "reference_stats.json").write_text(
@@ -149,16 +176,22 @@ def train_xgboost_pipeline(
 
         run_id = run.info.run_id
 
+    promoted = gate.passed or not enforce_gate
+    if promoted:
+        install_bundle(out_dir, serving_dir)
+        model_path = serving_dir / "model.json"
+    else:
+        logger.warning("champion_candidate_rejected", symbol=sym, reasons=gate.reasons)
+
     registry_result = None
     if register_model:
         try:
-            registry_result = register_and_evaluate_promotion(
+            registry_result = register_candidate(
                 model_name=settings.champion_model_name,
                 run_id=run_id,
-                artifact_path="model",
-                metrics=test_metrics,
+                gate=gate,
                 tracking_uri=tracking_uri,
-                alias_on_pass="champion",
+                alias="champion" if gate.passed else None,
             )
         except Exception as exc:
             logger.warning("xgboost_registry_step_skipped", error=str(exc))
@@ -178,6 +211,8 @@ def train_xgboost_pipeline(
         "test_metrics": test_metrics,
         "backtest_metrics": bt_metrics,
         "registry": registry_result,
+        "gate_passed": gate.passed,
+        "promoted": promoted,
     }
 
 

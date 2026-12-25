@@ -57,7 +57,9 @@ def test_xgboost_and_pytorch_training_end_to_end(tmp_path, tmp_data_lake, sample
         n_estimators=20,
         max_depth=3,
         register_model=True,
+        enforce_gate=False,
     )
+    assert xgb_res["registry"]["gate_passed"] == xgb_res["gate_passed"]
     assert (models_dir / "xgboost" / "model.json").exists()
     assert (models_dir / "xgboost" / "reference_stats.json").exists()
     assert 0.0 <= xgb_res["test_metrics"]["roc_auc"] <= 1.0

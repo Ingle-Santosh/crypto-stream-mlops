@@ -42,6 +42,7 @@ def test_inference_api_shadow_ab_and_redis_lookup(tmp_path, tmp_data_lake, sampl
         n_estimators=15,
         max_depth=3,
         register_model=False,
+        enforce_gate=False,
     )
     train_pytorch_pipeline(
         symbol="BTCUSDT",

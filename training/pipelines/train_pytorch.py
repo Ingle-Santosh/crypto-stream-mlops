@@ -17,8 +17,10 @@ from feature_store.src.sources import get_gold_kline_source
 from streaming.src.features.pipeline import FEATURE_COLUMNS
 from training.evaluation.backtest import run_backtest
 from training.evaluation.evaluate import compute_classification_metrics, purged_time_split
+from training.evaluation.gate import base_rate_log_loss, evaluate_gate
 from training.networks import CryptoSequenceNet
-from training.registry.register_model import configure_mlflow, register_and_evaluate_promotion
+from training.registry.register_model import configure_mlflow, register_candidate
+from training.registry.serving_bundle import install_bundle
 
 logger = configure_logging("training.pytorch")
 
@@ -79,7 +81,9 @@ def train_pytorch_pipeline(
     sym = (symbol or settings.primary_symbol).upper()
     seq_len = sequence_length or settings.sequence_length
     horizon = settings.prediction_horizon_minutes
-    out_dir = (models_dir or settings.models_dir) / "pytorch"
+    models_root = models_dir or settings.models_dir
+    serving_dir = models_root / "pytorch"
+    out_dir = models_root / "candidates" / "pytorch"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     source = get_gold_kline_source(gold_dir=gold_dir)
@@ -183,11 +187,19 @@ def train_pytorch_pipeline(
             horizon_minutes=horizon,
         )
 
+        gate = evaluate_gate(
+            test_metrics,
+            bt_metrics,
+            baseline_log_loss=base_rate_log_loss(y_tr_seq, y_te_seq),
+            min_backtest_return=settings.promotion_min_backtest_return,
+        )
+
         mlflow.log_params(
             {
                 "model_type": "pytorch_gru",
                 "symbol": sym,
                 "device": str(device),
+                "gate_passed": gate.passed,
                 "sequence_length": seq_len,
                 "horizon_minutes": horizon,
                 "hidden_dim": hidden_dim,
@@ -241,6 +253,7 @@ def train_pytorch_pipeline(
             "val_metrics": val_metrics,
             "test_metrics": test_metrics,
             "backtest_metrics": bt_metrics,
+            "gate": {"passed": gate.passed, "reasons": gate.reasons},
         }
         (out_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
@@ -256,16 +269,22 @@ def train_pytorch_pipeline(
 
         run_id = run.info.run_id
 
+    # Installed even if the gate fails, so shadow mode can evaluate it. The router only
+    # gives a challenger A/B traffic when metadata.json says the gate passed.
+    install_bundle(out_dir, serving_dir)
+    model_path = serving_dir / "model.pt"
+    if not gate.passed:
+        logger.warning("challenger_is_shadow_only", symbol=sym, reasons=gate.reasons)
+
     registry_result = None
     if register_model:
         try:
-            registry_result = register_and_evaluate_promotion(
+            registry_result = register_candidate(
                 model_name=settings.challenger_model_name,
                 run_id=run_id,
-                artifact_path="model",
-                metrics=test_metrics,
+                gate=gate,
                 tracking_uri=tracking_uri,
-                alias_on_pass="challenger",
+                alias="challenger",
             )
         except Exception as exc:
             logger.warning("pytorch_registry_step_skipped", error=str(exc))
@@ -285,6 +304,7 @@ def train_pytorch_pipeline(
         "test_metrics": test_metrics,
         "backtest_metrics": bt_metrics,
         "registry": registry_result,
+        "gate_passed": gate.passed,
     }
 
 

@@ -77,6 +77,10 @@ class PyTorchSequencePredictor:
         logger.info("pytorch_model_loaded", path=str(model_path), version=self.model_version)
         return True
 
+    @property
+    def gate_passed(self) -> bool:
+        return bool(self.metadata.get("gate", {}).get("passed", False))
+
     def can_predict(self, sequence: list[dict[str, float]] | None) -> bool:
         return self.is_loaded and len(sequence or []) >= self.sequence_length
 

@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     prediction_horizon_minutes: int = Field(default=5, ge=1)
     sequence_length: int = Field(default=30, ge=5)
 
+    # Unset: an unprofitable backtest is reported but does not block promotion
+    promotion_min_backtest_return: float | None = None
+
     # Inference Router
     inference_port: int = 8000
     # A closed 1m candle is up to 60s old when the next one arrives; allow two missed candles
