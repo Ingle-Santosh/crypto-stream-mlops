@@ -50,6 +50,7 @@ def create_app(
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
+        model_router.reload_if_changed()
         return HealthResponse(
             status="ok",
             ready=model_router.is_ready,
@@ -60,16 +61,19 @@ def create_app(
 
     @app.get("/ready")
     def ready() -> dict[str, bool]:
+        model_router.reload_if_changed()
         if not model_router.is_ready:
             raise HTTPException(status_code=503, detail="No models loaded")
         return {"ready": True}
 
     @app.get("/models", response_model=list[ModelStatus])
     def list_models() -> list[ModelStatus]:
+        model_router.reload_if_changed()
         return model_router.statuses()
 
     @app.post("/predict", response_model=PredictResponse)
     def predict(request: PredictRequest) -> PredictResponse:
+        model_router.reload_if_changed()
         if not model_router.is_ready:
             raise HTTPException(status_code=503, detail="No models loaded for inference")
 

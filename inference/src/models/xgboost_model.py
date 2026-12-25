@@ -7,6 +7,7 @@ from xgboost import XGBClassifier
 
 from common.config import get_settings
 from common.logging import configure_logging
+from inference.src.models.bundle import bundle_version
 from streaming.src.features.pipeline import FEATURE_COLUMNS
 
 logger = configure_logging("inference.xgboost")
@@ -24,6 +25,7 @@ class XGBoostPredictor:
         self.feature_columns: list[str] = list(FEATURE_COLUMNS)
         self.model: XGBClassifier | None = None
         self.metadata: dict[str, Any] = {}
+        self.bundle_version = bundle_version(self.model_dir)
         self.load()
 
     @property

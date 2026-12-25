@@ -7,6 +7,7 @@ import torch
 
 from common.config import get_settings
 from common.logging import configure_logging
+from inference.src.models.bundle import bundle_version
 from streaming.src.features.pipeline import FEATURE_COLUMNS
 from training.networks import CryptoSequenceNet
 
@@ -32,6 +33,7 @@ class PyTorchSequencePredictor:
         self.mean: np.ndarray | None = None
         self.scale: np.ndarray | None = None
         self.metadata: dict[str, Any] = {}
+        self.bundle_version = bundle_version(self.model_dir)
         self.load()
 
     @property

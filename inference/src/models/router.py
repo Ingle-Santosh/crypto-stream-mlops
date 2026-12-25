@@ -1,4 +1,5 @@
 import random
+import threading
 import time
 from typing import Literal
 
@@ -6,6 +7,7 @@ from prometheus_client import Counter, Gauge, Histogram
 
 from common.config import get_settings
 from common.logging import configure_logging
+from inference.src.models.bundle import bundle_version
 from inference.src.models.pytorch_model import PyTorchSequencePredictor
 from inference.src.models.xgboost_model import XGBoostPredictor
 from inference.src.schemas.prediction import ModelStatus, PredictResponse, ShadowPrediction
@@ -71,6 +73,29 @@ class ModelRouter:
             if ab_challenger_weight is not None
             else settings.ab_challenger_weight
         )
+        self._reload_lock = threading.Lock()
+
+    def reload_if_changed(self) -> None:
+        """Swap in newly installed bundles. A bundle that fails to load leaves the old one serving."""
+        if not self._reload_lock.acquire(blocking=False):
+            return  # another request is already reloading
+        try:
+            for role in ("champion", "challenger"):
+                current = getattr(self, role)
+                on_disk = bundle_version(current.model_dir)
+                if on_disk is None or on_disk == current.bundle_version:
+                    continue
+                try:
+                    replacement = type(current)(model_dir=current.model_dir)
+                except Exception as exc:
+                    current.bundle_version = on_disk  # do not retry the same broken bundle
+                    logger.error("model_reload_failed", role=role, error=str(exc))
+                    continue
+                if replacement.is_loaded:
+                    setattr(self, role, replacement)
+                    logger.info("model_reloaded", role=role, version=replacement.model_version)
+        finally:
+            self._reload_lock.release()
 
     @property
     def is_ready(self) -> bool:
