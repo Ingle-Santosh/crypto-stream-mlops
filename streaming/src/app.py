@@ -161,7 +161,9 @@ class StreamingFeatureApp:
                     recent_files = files[-2:]
                     df = pd.concat([pd.read_parquet(f) for f in recent_files], ignore_index=True)
                     seeded = self.state.seed_from_dataframe(sym, df)
-                    logger.info("streaming_state_seeded", symbol=sym, source=str(root), candles=seeded)
+                    logger.info(
+                        "streaming_state_seeded", symbol=sym, source=str(root), candles=seeded
+                    )
                     break
 
     def _get_online_store(self):

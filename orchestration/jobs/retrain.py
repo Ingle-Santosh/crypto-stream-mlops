@@ -25,7 +25,7 @@ def run_retraining_pipeline(
     xgb_estimators: int = 300,
     pytorch_epochs: int = 6,
 ) -> dict[str, Any]:
-    """Automated retraining workflow: optional gap recovery -> Silver/Gold -> drift gate -> train & promote."""
+    """Optional gap recovery -> Silver/Gold -> drift gate -> train and promote."""
     settings = get_settings()
     sym = (symbol or settings.primary_symbol).upper()
 

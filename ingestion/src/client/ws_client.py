@@ -1,7 +1,7 @@
 import asyncio
+from collections.abc import AsyncIterator
 import json
 import random
-from collections.abc import AsyncIterator
 
 import websockets
 from websockets.exceptions import WebSocketException

@@ -21,14 +21,10 @@ class BookTickerAgent:
     def process(self, event: BookTickerEvent) -> dict[str, float]:
         mid = 0.5 * (event.best_bid_price + event.best_ask_price)
         spread_bps = (
-            ((event.best_ask_price - event.best_bid_price) / mid) * 10_000.0
-            if mid > 0
-            else 0.0
+            ((event.best_ask_price - event.best_bid_price) / mid) * 10_000.0 if mid > 0 else 0.0
         )
         return {
             "mid_price": mid,
             "spread_bps": spread_bps,
-            "l1_imbalance": compute_orderbook_imbalance(
-                event.best_bid_qty, event.best_ask_qty
-            ),
+            "l1_imbalance": compute_orderbook_imbalance(event.best_bid_qty, event.best_ask_qty),
         }

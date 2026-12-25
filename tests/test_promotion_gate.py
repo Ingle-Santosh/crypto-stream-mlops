@@ -41,9 +41,10 @@ def test_install_bundle_replaces_serving_files(tmp_path):
 def test_rejected_candidate_leaves_serving_model_untouched(
     tmp_path, tmp_data_lake, sample_klines_factory, monkeypatch
 ):
+    import pandas as pd
+
     from data_lake.src.gold_features import build_gold_dataset
     from data_lake.src.silver_transform import clean_bronze_to_silver
-    import pandas as pd
 
     silver = clean_bronze_to_silver(pd.DataFrame(sample_klines_factory(n=450)), "BTCUSDT")
     gold_dir = tmp_data_lake / "gold" / "btcusdt"

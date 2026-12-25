@@ -10,9 +10,7 @@ def compute_rolling_vwap(
     window: int = 15,
 ) -> pd.Series:
     """Compute rolling Volume-Weighted Average Price using typical price (H+L+C)/3."""
-    typical_price = (
-        high.astype("float64") + low.astype("float64") + close.astype("float64")
-    ) / 3.0
+    typical_price = (high.astype("float64") + low.astype("float64") + close.astype("float64")) / 3.0
     vol = volume.astype("float64")
     pv = typical_price * vol
 

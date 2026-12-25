@@ -33,7 +33,9 @@ def purged_time_split(
     ordered = df.sort_values("open_time", ascending=True).reset_index(drop=True)
     n = len(ordered)
     if n < (embargo_rows * 2 + 30):
-        raise ValueError(f"Dataset too small ({n} rows) for purged split with embargo={embargo_rows}")
+        raise ValueError(
+            f"Dataset too small ({n} rows) for purged split with embargo={embargo_rows}"
+        )
 
     train_end = int(n * train_ratio)
     val_start = train_end + embargo_rows

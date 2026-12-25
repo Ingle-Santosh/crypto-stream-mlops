@@ -9,7 +9,9 @@ from streaming.src.parquet_writer import ParquetWriter
 logger = configure_logging("backfill.rebuild")
 
 
-def rebuild(source_file: str | Path | None = None, target_dir: str | Path | None = None) -> list[str]:
+def rebuild(
+    source_file: str | Path | None = None, target_dir: str | Path | None = None
+) -> list[str]:
     """Normalize a legacy raw Binance Parquet dump into daily Bronze partitions."""
     settings = get_settings()
     src = Path(source_file) if source_file else settings.bronze_dir / "btcusdt_90_days.parquet"

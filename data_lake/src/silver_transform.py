@@ -1,6 +1,6 @@
 import os
-import tempfile
 from pathlib import Path
+import tempfile
 
 import numpy as np
 import pandas as pd
@@ -50,7 +50,9 @@ def clean_bronze_to_silver(
 
     for col in ("open_price", "high_price", "low_price", "close_price", "volume"):
         work[col] = pd.to_numeric(work[col], errors="coerce").astype("float64")
-    work["trade_count"] = pd.to_numeric(work["trade_count"], errors="coerce").fillna(0).astype("int64")
+    work["trade_count"] = (
+        pd.to_numeric(work["trade_count"], errors="coerce").fillna(0).astype("int64")
+    )
     work["is_closed"] = work["is_closed"].astype("bool")
 
     # Enforce strict OHLCV integrity

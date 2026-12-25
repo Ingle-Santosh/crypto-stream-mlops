@@ -46,9 +46,7 @@ def run_backtest(
 
     downside = net_returns[net_returns < 0.0]
     downside_std = float(np.std(downside, ddof=1)) if len(downside) > 1 else 0.0
-    sortino = (
-        (mean_ret / downside_std) * np.sqrt(periods_per_year) if downside_std > 1e-12 else 0.0
-    )
+    sortino = (mean_ret / downside_std) * np.sqrt(periods_per_year) if downside_std > 1e-12 else 0.0
 
     active_mask = positions != 0.0
     active_returns = net_returns[active_mask]
@@ -57,7 +55,9 @@ def run_backtest(
 
     gross_profit = float(np.sum(active_returns[active_returns > 0.0]))
     gross_loss = float(np.abs(np.sum(active_returns[active_returns < 0.0])))
-    profit_factor = gross_profit / gross_loss if gross_loss > 1e-12 else (1.0 if gross_profit > 0 else 0.0)
+    profit_factor = (
+        gross_profit / gross_loss if gross_loss > 1e-12 else (1.0 if gross_profit > 0 else 0.0)
+    )
 
     return {
         "bt_total_return": round(float(equity[-1] - 1.0), 6),
@@ -68,5 +68,7 @@ def run_backtest(
         "bt_win_rate": round(float(win_rate), 4),
         "bt_profit_factor": round(float(profit_factor), 4),
         "bt_num_trades": float(num_trades),
-        "bt_avg_trade_return": round(float(np.mean(active_returns)) if len(active_returns) else 0.0, 6),
+        "bt_avg_trade_return": round(
+            float(np.mean(active_returns)) if len(active_returns) else 0.0, 6
+        ),
     }

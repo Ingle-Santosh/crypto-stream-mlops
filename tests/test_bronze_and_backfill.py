@@ -11,7 +11,9 @@ from backfill.src.recover_missing_candles import recover_missing_candles
 from streaming.src.parquet_writer import ParquetWriter
 
 
-def test_parquet_writer_splits_across_midnight_and_deduplicates(tmp_data_lake, sample_klines_factory):
+def test_parquet_writer_splits_across_midnight_and_deduplicates(
+    tmp_data_lake, sample_klines_factory
+):
     # 10 candles starting at 23:55 UTC -> 5 on May 1, 5 on May 2
     rows = sample_klines_factory(
         n=10,
@@ -75,9 +77,48 @@ def test_metadata_store_monotonic_and_tail_gap(tmp_path):
 def test_raw_klines_excludes_unclosed_candle():
     now_ms = 1_700_000_120_000
     raw = [
-        [1_700_000_000_000, "100", "105", "99", "102", "10.0", 1_700_000_059_999, "0", 50, "0", "0", "0"],
-        [1_700_000_060_000, "102", "106", "101", "104", "8.0", 1_700_000_119_999, "0", 40, "0", "0", "0"],
-        [1_700_000_120_000, "104", "104", "104", "104", "1.0", 1_700_000_179_999, "0", 5, "0", "0", "0"],
+        [
+            1_700_000_000_000,
+            "100",
+            "105",
+            "99",
+            "102",
+            "10.0",
+            1_700_000_059_999,
+            "0",
+            50,
+            "0",
+            "0",
+            "0",
+        ],
+        [
+            1_700_000_060_000,
+            "102",
+            "106",
+            "101",
+            "104",
+            "8.0",
+            1_700_000_119_999,
+            "0",
+            40,
+            "0",
+            "0",
+            "0",
+        ],
+        [
+            1_700_000_120_000,
+            "104",
+            "104",
+            "104",
+            "104",
+            "1.0",
+            1_700_000_179_999,
+            "0",
+            5,
+            "0",
+            "0",
+            "0",
+        ],
     ]
     rows = raw_klines_to_bronze_rows(raw, symbol="BTCUSDT", now_ms=now_ms)
     assert len(rows) == 2

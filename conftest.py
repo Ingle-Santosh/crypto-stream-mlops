@@ -1,3 +1,3 @@
-"""Root pytest plugin hook so shared fixtures in tests/conftest.py are visible across all service test suites."""
+"""Root pytest plugin hook so tests/conftest.py fixtures are visible to every service test suite."""
 
 pytest_plugins = ["tests.conftest"]

@@ -3,13 +3,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-import mlflow
 import mlflow.xgboost
 from xgboost import XGBClassifier
 
 from common.config import get_settings
 from common.logging import configure_logging
 from feature_store.src.sources import get_gold_kline_source
+import mlflow
 from streaming.src.features.pipeline import FEATURE_COLUMNS
 from training.evaluation.backtest import run_backtest
 from training.evaluation.evaluate import (
@@ -162,9 +162,7 @@ def train_xgboost_pipeline(
             "gate": {"passed": gate.passed, "reasons": gate.reasons},
         }
         (out_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-        (out_dir / "reference_stats.json").write_text(
-            json.dumps(ref_stats), encoding="utf-8"
-        )
+        (out_dir / "reference_stats.json").write_text(json.dumps(ref_stats), encoding="utf-8")
 
         mlflow.xgboost.log_model(
             model,

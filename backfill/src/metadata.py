@@ -52,8 +52,7 @@ class MetadataStore:
 
     @staticmethod
     def _create_table(conn: duckdb.DuckDBPyConnection) -> None:
-        conn.execute(
-            """
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS ingestion_state (
                 symbol VARCHAR NOT NULL,
                 interval VARCHAR NOT NULL,
@@ -61,8 +60,7 @@ class MetadataStore:
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (symbol, interval)
             )
-            """
-        )
+            """)
 
     def get_latest_timestamp(self, symbol: str, interval: str) -> int | None:
         if not self.db_path.exists():
@@ -128,10 +126,8 @@ class MetadataStore:
         if not self.db_path.exists():
             return pd.DataFrame(columns=["symbol", "interval", "latest_timestamp", "updated_at"])
         with self._connect(read_only=True) as conn:
-            return conn.execute(
-                """
+            return conn.execute("""
                 SELECT symbol, interval, latest_timestamp, updated_at
                 FROM ingestion_state
                 ORDER BY symbol, interval
-                """
-            ).fetchdf()
+                """).fetchdf()

@@ -83,12 +83,16 @@ def evaluate_feature_drift(
 
     max_psi = round(max(psi_values), 6) if psi_values else 0.0
     mean_psi = round(float(np.mean(psi_values)), 6) if psi_values else 0.0
-    # Flag overall drift if >= 20% of monitored features breach PSI any PSI >= 1.5x its limit, or any magnitude breach
+    # Overall drift: >= 20% of features drifted, any PSI >= 1.5x its limit, or a magnitude breach
     overall_drift = (
-        len(drifted_features) >= max(1, int(0.2 * len(feature_reports)))
-        if feature_reports
-        else False
-    ) or max(psi_ratios, default=0.0) >= 1.5 or magnitude_breaches > 0
+        (
+            len(drifted_features) >= max(1, int(0.2 * len(feature_reports)))
+            if feature_reports
+            else False
+        )
+        or max(psi_ratios, default=0.0) >= 1.5
+        or magnitude_breaches > 0
+    )
 
     return {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -117,9 +121,7 @@ def generate_drift_report(
     sym = (symbol or settings.primary_symbol).upper()
     ref_path = (models_dir or settings.models_dir) / "xgboost" / "reference_stats.json"
     if not ref_path.exists():
-        raise FileNotFoundError(
-            f"Reference stats not found at {ref_path}. Run training first."
-        )
+        raise FileNotFoundError(f"Reference stats not found at {ref_path}. Run training first.")
 
     reference_stats = json.loads(ref_path.read_text(encoding="utf-8"))
     source = get_gold_kline_source(gold_dir=gold_dir)

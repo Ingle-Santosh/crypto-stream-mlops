@@ -1,9 +1,9 @@
 import time
 
 import fakeredis
+from fastapi.testclient import TestClient
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
 
 from feature_store.src.feature_views import OnlineFeatureStore
 from feature_store.src.prediction_log import PredictionLog

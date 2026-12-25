@@ -1,7 +1,7 @@
 import os
+from pathlib import Path
 import tempfile
 import time
-from pathlib import Path
 
 from filelock import FileLock
 import pandas as pd
@@ -94,9 +94,9 @@ class ParquetWriter:
             return []
 
         df = self._normalize_dataframe(pd.DataFrame(rows))
-        df["_partition_date"] = pd.to_datetime(
-            df["open_time"], unit="ms", utc=True
-        ).dt.strftime("%Y-%m-%d")
+        df["_partition_date"] = pd.to_datetime(df["open_time"], unit="ms", utc=True).dt.strftime(
+            "%Y-%m-%d"
+        )
 
         written_files: list[str] = []
 

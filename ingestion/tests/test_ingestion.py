@@ -1,5 +1,5 @@
-import pytest
 from pydantic import ValidationError
+import pytest
 
 from ingestion.src.client.ws_client import build_binance_kline_url
 from ingestion.src.main import parse_binance_kline_event
@@ -98,7 +98,4 @@ def test_build_binance_kline_url_single_and_multi():
     multi = build_binance_kline_url(
         "wss://stream.binance.com:9443/ws", ["BTCUSDT", "ETHUSDT"], "1m"
     )
-    assert (
-        multi
-        == "wss://stream.binance.com:9443/stream?streams=btcusdt@kline_1m/ethusdt@kline_1m"
-    )
+    assert multi == "wss://stream.binance.com:9443/stream?streams=btcusdt@kline_1m/ethusdt@kline_1m"

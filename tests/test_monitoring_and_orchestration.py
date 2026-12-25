@@ -63,7 +63,9 @@ def test_dashboards_and_alert_rules_valid():
 def test_orchestration_materialize_job(tmp_data_lake, sample_klines_factory):
     rows = sample_klines_factory(n=180)
     ParquetWriter(base_path=tmp_data_lake / "bronze").append_batch(rows)
-    store = OnlineFeatureStore(redis_client=fakeredis.FakeRedis(decode_responses=True), sequence_length=20)
+    store = OnlineFeatureStore(
+        redis_client=fakeredis.FakeRedis(decode_responses=True), sequence_length=20
+    )
 
     res = run_materialization(
         symbol="BTCUSDT",

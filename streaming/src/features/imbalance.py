@@ -36,7 +36,9 @@ def compute_candle_imbalance(df: pd.DataFrame, window: int = 15) -> pd.DataFrame
     signed_vol = clv * volume
     rolling_signed = signed_vol.rolling(window=window, min_periods=window).sum()
     rolling_total = volume.rolling(window=window, min_periods=window).sum()
-    signed_vol_imb = (rolling_signed / rolling_total.replace(0.0, np.nan)).fillna(0.0).clip(-1.0, 1.0)
+    signed_vol_imb = (
+        (rolling_signed / rolling_total.replace(0.0, np.nan)).fillna(0.0).clip(-1.0, 1.0)
+    )
     # Preserve warm-up NaNs matching window requirement
     signed_vol_imb = signed_vol_imb.where(rolling_signed.notna(), np.nan)
 

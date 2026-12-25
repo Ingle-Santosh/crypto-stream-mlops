@@ -1,11 +1,11 @@
 from pathlib import Path
 from typing import Any
 
-import mlflow
 from mlflow.tracking import MlflowClient
 
 from common.config import get_settings
 from common.logging import configure_logging
+import mlflow
 from training.evaluation.gate import GateResult
 
 logger = configure_logging("training.registry")
@@ -43,9 +43,7 @@ def register_candidate(
     version = str(result.version)
     client.set_model_version_tag(model_name, version, "gate_passed", str(gate.passed).lower())
     if gate.reasons:
-        client.set_model_version_tag(
-            model_name, version, "gate_reasons", "; ".join(gate.reasons)
-        )
+        client.set_model_version_tag(model_name, version, "gate_reasons", "; ".join(gate.reasons))
     if alias is not None:
         client.set_registered_model_alias(model_name, alias, version)
 

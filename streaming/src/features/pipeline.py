@@ -53,7 +53,9 @@ def compute_kline_features(df: pd.DataFrame) -> pd.DataFrame:
     Used identically by offline Gold batch generation and live streaming feature inference.
     """
     if df.empty:
-        return pd.DataFrame(columns=["symbol", "open_time", "close_time", "close_price", *FEATURE_COLUMNS])
+        return pd.DataFrame(
+            columns=["symbol", "open_time", "close_time", "close_price", *FEATURE_COLUMNS]
+        )
 
     work = df.sort_values("open_time", ascending=True).reset_index(drop=True)
     close = work["close_price"].astype("float64")

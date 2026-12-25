@@ -159,9 +159,7 @@ class ModelRouter:
 
         prob = self.challenger.predict_proba(features, sequence=sequence)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
-        INFERENCE_LATENCY.labels(model_type=self.challenger.model_type).observe(
-            elapsed_ms / 1000.0
-        )
+        INFERENCE_LATENCY.labels(model_type=self.challenger.model_type).observe(elapsed_ms / 1000.0)
         return (
             self.challenger.model_name,
             self.challenger.model_type,
@@ -195,8 +193,10 @@ class ModelRouter:
                 and self.challenger.can_predict(sequence)
                 and random.random() < self.ab_challenger_weight
             )
-            primary_role = "challenger" if choose_challenger else (
-                "champion" if self.champion.is_loaded else "challenger"
+            primary_role = (
+                "challenger"
+                if choose_challenger
+                else ("champion" if self.champion.is_loaded else "challenger")
             )
         else:
             primary_role = "champion" if self.champion.is_loaded else "challenger"

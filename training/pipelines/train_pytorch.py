@@ -3,7 +3,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import mlflow
 import mlflow.pytorch
 import numpy as np
 from sklearn.preprocessing import StandardScaler
@@ -14,6 +13,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from common.config import get_settings
 from common.logging import configure_logging
 from feature_store.src.sources import get_gold_kline_source
+import mlflow
 from streaming.src.features.pipeline import FEATURE_COLUMNS
 from training.evaluation.backtest import run_backtest
 from training.evaluation.evaluate import compute_classification_metrics, purged_time_split
@@ -37,9 +37,7 @@ def build_sequences(
 
     # Zero-copy strided window view then contiguous float32 copy
     n_samples = len(x_scaled) - seq_len + 1
-    windows = np.lib.stride_tricks.sliding_window_view(
-        x_scaled, window_shape=seq_len, axis=0
-    )
+    windows = np.lib.stride_tricks.sliding_window_view(x_scaled, window_shape=seq_len, axis=0)
     # sliding_window_view returns (n_samples, F, seq_len) -> transpose to (n_samples, seq_len, F)
     x_seq = np.ascontiguousarray(np.transpose(windows, (0, 2, 1)), dtype=np.float32)
     y_seq = np.asarray(y[seq_len - 1 :], dtype=np.float32)
@@ -48,7 +46,9 @@ def build_sequences(
     return x_seq, y_seq, r_seq
 
 
-def _predict_probs(model: nn.Module, x_seq: np.ndarray, device: torch.device, batch_size: int = 512) -> np.ndarray:
+def _predict_probs(
+    model: nn.Module, x_seq: np.ndarray, device: torch.device, batch_size: int = 512
+) -> np.ndarray:
     model.eval()
     preds: list[np.ndarray] = []
     with torch.no_grad():
