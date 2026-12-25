@@ -1,0 +1,15 @@
+fastapi>=0.115.0
+numpy>=2.0.0
+pandas>=2.2.0
+prometheus-client>=0.21.0
+pyarrow>=18.0.0
+pydantic>=2.10.0
+pydantic-settings>=2.7.0
+python-dotenv>=1.2.2
+pyyaml>=6.0.2
+redis>=5.2.0
+scikit-learn>=1.6.0
+structlog>=25.5.0
+torch>=2.5.0
+uvicorn[standard]>=0.32.0
+xgboost>=2.1.0

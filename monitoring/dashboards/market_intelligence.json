@@ -1,0 +1,57 @@
+{
+  "title": "Crypto Stream MLOps - Market Intelligence & Drift",
+  "uid": "csm-market-intelligence",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Predicted Up-Move Probability (Champion vs Challenger)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "csm_last_prediction_probability_up",
+          "legendFormat": "{{symbol}} - {{model_type}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Signal Distribution Rate (LONG / SHORT / HOLD)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(rate(csm_inference_requests_total[5m])) by (symbol, signal)",
+          "legendFormat": "{{symbol}} {{signal}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "bargauge",
+      "title": "Feature Drift PSI by Feature",
+      "gridPos": { "h": 9, "w": 16, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "topk(10, csm_feature_drift_psi)",
+          "legendFormat": "{{feature}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Shadow Model Signal Disagreements",
+      "gridPos": { "h": 9, "w": 8, "x": 16, "y": 8 },
+      "targets": [
+        {
+          "expr": "rate(csm_shadow_signal_disagreements_total[15m])",
+          "legendFormat": "{{symbol}}"
+        }
+      ]
+    }
+  ]
+}

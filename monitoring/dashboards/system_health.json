@@ -1,0 +1,69 @@
+{
+  "title": "Crypto Stream MLOps - System Health",
+  "uid": "csm-system-health",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Bronze Tail Lag (Seconds)",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "targets": [{ "expr": "csm_bronze_tail_lag_seconds", "legendFormat": "{{symbol}}" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Bronze Internal Gaps",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "targets": [{ "expr": "csm_bronze_internal_gaps", "legendFormat": "{{symbol}}" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Redis Feature Freshness (Seconds)",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
+      "targets": [{ "expr": "csm_online_feature_age_seconds", "legendFormat": "{{symbol}}" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Drift Alert Flag",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
+      "targets": [{ "expr": "csm_feature_drift_detected", "legendFormat": "{{symbol}}" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Inference Latency p50 / p95 / p99 (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(csm_inference_latency_seconds_bucket[5m])) by (le, model_type))",
+          "legendFormat": "p50 {{model_type}}"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(csm_inference_latency_seconds_bucket[5m])) by (le, model_type))",
+          "legendFormat": "p95 {{model_type}}"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(csm_inference_latency_seconds_bucket[5m])) by (le, model_type))",
+          "legendFormat": "p99 {{model_type}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Inference Request Rate (req/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "targets": [
+        {
+          "expr": "sum(rate(csm_inference_requests_total[5m])) by (model_type, route_mode)",
+          "legendFormat": "{{model_type}} ({{route_mode}})"
+        }
+      ]
+    }
+  ]
+}

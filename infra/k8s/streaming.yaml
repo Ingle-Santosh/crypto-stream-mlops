@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: streaming-features
+  namespace: crypto-stream-mlops
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: streaming-features
+  template:
+    metadata:
+      labels:
+        app: streaming-features
+    spec:
+      containers:
+        - name: streaming-features
+          image: crypto-stream-mlops/streaming:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "streaming.src.app"]
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "redpanda:9092"
+            - name: REDIS_HOST
+              value: "redis"
+            - name: LOG_JSON
+              value: "true"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"

@@ -1,0 +1,1 @@
+"""Inference FastAPI service source."""

@@ -1,17 +1,54 @@
 [project]
 name = "crypto-stream-mlops"
 version = "0.1.0"
-description = "Add your description here"
+description = "End-to-end real-time cryptocurrency streaming and MLOps platform (Binance -> Redpanda -> Medallion Parquet -> Redis Feature Store -> XGBoost & PyTorch via MLflow -> FastAPI -> Prometheus/Grafana)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "black>=26.5.1",
-    "flake8>=7.3.0",
-    "isort>=8.0.1",
-    "pre-commit>=4.6.0",
-    "pydantic>=2.13.4",
-    "pytest>=9.0.3",
+    "confluent-kafka>=2.14.0",
+    "duckdb>=1.5.3",
+    "fastapi>=0.115.0",
+    "httpx>=0.28.0",
+    "mlflow>=2.19.0",
+    "numpy>=2.0.0",
+    "pandas>=2.2.0",
+    "prometheus-client>=0.21.0",
+    "pyarrow>=18.0.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
     "python-dotenv>=1.2.2",
-    "requests>=2.34.2",
+    "pyyaml>=6.0.2",
+    "redis>=5.2.0",
+    "requests>=2.32.0",
+    "scikit-learn>=1.6.0",
+    "scipy>=1.14.0",
     "structlog>=25.5.0",
+    "torch>=2.5.0",
+    "uvicorn[standard]>=0.32.0",
+    "websockets>=14.0",
+    "xgboost>=2.1.0",
 ]
+
+[dependency-groups]
+dev = [
+    "black>=24.10.0",
+    "fakeredis>=2.26.0",
+    "flake8>=7.1.0",
+    "isort>=5.13.0",
+    "pre-commit>=4.0.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests", "ingestion/tests", "streaming/tests"]
+addopts = "-v --tb=short"
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.isort]
+profile = "black"
+line_length = 100

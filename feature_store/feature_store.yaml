@@ -1,0 +1,14 @@
+project: crypto_stream_mlops
+provider: local
+registry: data_lake/feature_registry.json
+offline_store:
+  type: parquet
+  root_path: data_lake/gold
+online_store:
+  type: redis
+  host: ${REDIS_HOST:-localhost}
+  port: ${REDIS_PORT:-6379}
+  db: ${REDIS_DB:-0}
+  key_prefix: csm:features
+  ttl_seconds: 3600
+entity_key_serialization_version: 2

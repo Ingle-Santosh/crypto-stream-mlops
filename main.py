@@ -1,5 +1,98 @@
-def main():
-    print("Hello from crypto-stream-mlops!")
+"""Top-level CLI entrypoint for crypto-stream-mlops."""
+
+import argparse
+import asyncio
+
+from common.config import get_settings
+from common.logging import configure_logging
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="crypto-stream-mlops",
+        description="Crypto Stream MLOps command-line runner",
+    )
+    parser.add_argument(
+        "command",
+        choices=[
+            "ingest",
+            "bronze",
+            "stream-features",
+            "detect-gaps",
+            "recover",
+            "silver",
+            "gold",
+            "materialize",
+            "train-xgb",
+            "train-torch",
+            "drift",
+            "retrain",
+            "serve",
+        ],
+        help="Pipeline component to execute",
+    )
+    args = parser.parse_args()
+    settings = get_settings()
+    logger = configure_logging("cli")
+    logger.info("running_command", command=args.command, environment=settings.environment)
+
+    if args.command == "ingest":
+        from ingestion.src.main import stream_ingestion_engine
+
+        asyncio.run(stream_ingestion_engine())
+    elif args.command == "bronze":
+        from streaming.src.bronze_writer import BronzeWriter
+
+        BronzeWriter().start()
+    elif args.command == "stream-features":
+        from streaming.src.app import StreamingFeatureApp
+
+        StreamingFeatureApp().start()
+    elif args.command == "detect-gaps":
+        from backfill.src.gap_detector import detect_all_gaps
+
+        detect_all_gaps()
+    elif args.command == "recover":
+        from backfill.src.recover_missing_candles import recover_missing_candles
+
+        recover_missing_candles()
+    elif args.command == "silver":
+        from data_lake.src.silver_transform import run_silver_transform
+
+        run_silver_transform()
+    elif args.command == "gold":
+        from data_lake.src.gold_features import run_gold_features
+
+        run_gold_features()
+    elif args.command == "materialize":
+        from orchestration.jobs.materialize_features import run_materialization
+
+        run_materialization()
+    elif args.command == "train-xgb":
+        from training.pipelines.train_xgboost import train_xgboost_pipeline
+
+        train_xgboost_pipeline()
+    elif args.command == "train-torch":
+        from training.pipelines.train_pytorch import train_pytorch_pipeline
+
+        train_pytorch_pipeline()
+    elif args.command == "drift":
+        from orchestration.jobs.drift_monitor import run_drift_monitor
+
+        run_drift_monitor()
+    elif args.command == "retrain":
+        from orchestration.jobs.retrain import run_retraining_pipeline
+
+        run_retraining_pipeline()
+    elif args.command == "serve":
+        import uvicorn
+
+        uvicorn.run(
+            "inference.src.main:app",
+            host="0.0.0.0",
+            port=settings.inference_port,
+            reload=False,
+        )
 
 
 if __name__ == "__main__":

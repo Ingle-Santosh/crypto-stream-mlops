@@ -1,0 +1,6 @@
+confluent-kafka>=2.14.0
+pydantic>=2.10.0
+pydantic-settings>=2.7.0
+python-dotenv>=1.2.2
+structlog>=25.5.0
+websockets>=14.0

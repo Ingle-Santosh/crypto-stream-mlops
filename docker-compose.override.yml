@@ -1,0 +1,10 @@
+# Local development overrides (automatically merged by `docker compose`)
+services:
+  inference:
+    command: ["uvicorn", "inference.src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    volumes:
+      - ./inference:/app/inference
+      - ./common:/app/common
+      - ./feature_store:/app/feature_store
+      - ./streaming:/app/streaming
+      - ./models:/app/models:ro

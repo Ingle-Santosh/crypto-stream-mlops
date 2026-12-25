@@ -1,17 +1,30 @@
 .venv/
 __pycache__/
 *.pyc
+*.pyo
 
 .env
 
 mlruns/
-data_lake/
+mlartifacts/
+models/
+reports/
+
+# Ignore data artifacts in data_lake while keeping data_lake/src/ tracked
+data_lake/bronze/
+data_lake/silver/
+data_lake/gold/
+data_lake/*.duckdb
+data_lake/*.duckdb.wal
+data_lake/*.tmp
 
 *.parquet
 *.duckdb
+*.duckdb.wal
 
 .vscode/
 .idea/
 
 coverage/
 htmlcov/
+.pytest_cache/

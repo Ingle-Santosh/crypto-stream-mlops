@@ -1,0 +1,215 @@
+services:
+  # Redpanda: Lightweight Kafka-compatible streaming broker (no JVM/Zookeeper)
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.1.1
+    container_name: csm-redpanda
+    command:
+      - redpanda start
+      - --mode dev-container
+      - --overprovisioned
+      - --smp 1
+      - --memory 1500M
+      - --reserve-memory 0M
+      - --kafka-addr PLAINTEXT://0.0.0.0:9092,OUTSIDE://0.0.0.0:19092
+      - --advertise-kafka-addr PLAINTEXT://redpanda:9092,OUTSIDE://localhost:${REDPANDA_EXTERNAL_PORT:-19092}
+    ports:
+      - "${REDPANDA_PORT:-9092}:9092"
+      - "${REDPANDA_EXTERNAL_PORT:-19092}:19092"
+    volumes:
+      - redpanda_data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Auto-create required Kafka topics once Redpanda is healthy
+  redpanda-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.1.1
+    container_name: csm-redpanda-init
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      "rpk topic create market.raw.kline.1m -p 3 -r 1 --brokers redpanda:9092 || true;
+       rpk topic create market.features.kline.1m -p 3 -r 1 --brokers redpanda:9092 || true;
+       rpk topic create market.dlq.kline.1m -p 1 -r 1 --brokers redpanda:9092 || true"
+    restart: "no"
+
+  # Redpanda Console UI
+  redpanda-console:
+    image: docker.redpanda.com/redpandadata/console:v2.4.2
+    container_name: csm-redpanda-console
+    entrypoint: /bin/sh
+    command: -c "echo \"$$CONSOLE_CONFIG_FILE\" > /tmp/config.yml; /app/console --config.filepath=/tmp/config.yml"
+    ports:
+      - "${REDPANDA_CONSOLE_PORT:-8080}:8080"
+    environment:
+      CONSOLE_CONFIG_FILE: |
+        kafka:
+          brokers: ["redpanda:9092"]
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  # Redis Online Feature Store
+  redis:
+    image: redis:7.2-alpine
+    container_name: csm-redis
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru --appendonly yes
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # MLflow Tracking & Model Registry Server
+  mlflow:
+    build:
+      context: .
+      dockerfile: mlflow/Dockerfile
+    container_name: csm-mlflow
+    ports:
+      - "${MLFLOW_PORT:-5000}:5000"
+    volumes:
+      - ./mlruns:/mlflow/mlruns
+      - ./mlartifacts:/mlflow/mlartifacts
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/health')\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Prometheus Metrics & Alerting
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: csm-prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/alert-rules.yaml:/etc/prometheus/alert-rules.yaml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+
+  # Grafana Dashboards
+  grafana:
+    image: grafana/grafana:11.2.2
+    container_name: csm-grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+  # --- Optional containerized application services (start with: docker compose --profile apps up -d) ---
+  ingestion:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: ingestion/Dockerfile
+    container_name: csm-ingestion
+    env_file: .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    restart: unless-stopped
+
+  bronze-writer:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: streaming/Dockerfile
+    container_name: csm-bronze-writer
+    command: ["python", "-m", "streaming.src.bronze_writer"]
+    env_file: .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+    volumes:
+      - ./data_lake:/app/data_lake
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    restart: unless-stopped
+
+  streaming-features:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: streaming/Dockerfile
+    container_name: csm-streaming-features
+    command: ["python", "-m", "streaming.src.app"]
+    env_file: .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      REDIS_HOST: redis
+    volumes:
+      - ./data_lake:/app/data_lake
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  inference:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: inference/Dockerfile
+    container_name: csm-inference
+    env_file: .env
+    environment:
+      REDIS_HOST: redis
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    ports:
+      - "${INFERENCE_PORT:-8000}:8000"
+    volumes:
+      - ./models:/app/models:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  monitoring-exporter:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: monitoring/Dockerfile
+    container_name: csm-monitoring-exporter
+    env_file: .env
+    environment:
+      REDIS_HOST: redis
+    ports:
+      - "${EXPORTER_PORT:-9108}:9108"
+    volumes:
+      - ./data_lake:/app/data_lake:ro
+      - ./models:/app/models:ro
+      - ./reports:/app/reports
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  redpanda_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:
