@@ -1,9 +1,13 @@
+import math
+import time
+
 from fastapi import FastAPI, HTTPException, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from common.config import get_settings
 from common.logging import configure_logging
 from feature_store.src.feature_views import OnlineFeatureStore
+from inference.src.models.pytorch_model import SequenceTooShortError
 from inference.src.models.router import ModelRouter
 from inference.src.schemas.prediction import (
     HealthResponse,
@@ -15,11 +19,23 @@ from inference.src.schemas.prediction import (
 logger = configure_logging("inference.api")
 
 
+def invalid_features(row: dict, required: list[str]) -> list[str]:
+    """Return required feature names that are absent or not finite numbers."""
+    bad = []
+    for name in required:
+        value = row.get(name)
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            bad.append(name)
+    return bad
+
+
 def create_app(
     router: ModelRouter | None = None,
     online_store: OnlineFeatureStore | None = None,
+    max_feature_age_seconds: float | None = None,
 ) -> FastAPI:
     settings = get_settings()
+    max_age_s = max_feature_age_seconds or settings.max_feature_age_seconds
     app = FastAPI(
         title="Crypto Stream MLOps Inference API",
         version="0.1.0",
@@ -72,13 +88,29 @@ def create_app(
                 logger.error("online_feature_fetch_failed", symbol=sym, error=str(exc))
                 raise HTTPException(
                     status_code=503,
-                    detail=f"Unable to fetch online features from Redis: {exc}",
+                    detail="Unable to fetch online features from Redis",
                 ) from exc
 
             if features is None:
                 raise HTTPException(
                     status_code=404,
                     detail=f"No online features materialized in Redis for symbol {sym}",
+                )
+
+            age_s = time.time() - float(features.get("close_time", 0)) / 1000.0
+            if age_s > max_age_s:
+                logger.warning("online_features_stale", symbol=sym, age_seconds=round(age_s, 1))
+                raise HTTPException(
+                    status_code=503,
+                    detail=f"Online features for {sym} are stale ({age_s:.0f}s > {max_age_s:.0f}s)",
+                )
+
+        for row in [features, *(sequence or [])]:
+            bad = invalid_features(row, model_router.required_features)
+            if bad:
+                raise HTTPException(
+                    status_code=422 if source == "request" else 503,
+                    detail=f"Missing or non-finite features: {', '.join(bad)}",
                 )
 
         try:
@@ -89,9 +121,11 @@ def create_app(
                 feature_source=source,  # type: ignore[arg-type]
                 route_override=request.route_override,
             )
+        except SequenceTooShortError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:
             logger.error("prediction_failed", symbol=sym, error=str(exc))
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise HTTPException(status_code=500, detail="Prediction failed") from exc
 
     @app.get("/metrics")
     def metrics() -> Response:

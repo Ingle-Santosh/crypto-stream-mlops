@@ -28,6 +28,11 @@ SHADOW_DISAGREEMENTS = Counter(
     "Count of shadow predictions whose signal disagreed with champion",
     ["symbol"],
 )
+SHADOW_FAILURES = Counter(
+    "csm_shadow_failures_total",
+    "Shadow predictions that could not be computed",
+    ["symbol"],
+)
 LAST_PREDICTION_PROB = Gauge(
     "csm_last_prediction_probability_up",
     "Most recent predicted probability of upward price move",
@@ -70,6 +75,11 @@ class ModelRouter:
     @property
     def is_ready(self) -> bool:
         return self.champion.is_loaded or self.challenger.is_loaded
+
+    @property
+    def required_features(self) -> list[str]:
+        loaded = [m for m in (self.champion, self.challenger) if m.is_loaded]
+        return list(dict.fromkeys(col for m in loaded for col in m.feature_columns))
 
     def statuses(self) -> list[ModelStatus]:
         return [
@@ -146,7 +156,8 @@ class ModelRouter:
             )
         elif mode == "ab_split":
             choose_challenger = (
-                self.challenger.is_loaded and random.random() < self.ab_challenger_weight
+                self.challenger.can_predict(sequence)
+                and random.random() < self.ab_challenger_weight
             )
             primary_role = "challenger" if choose_challenger else (
                 "champion" if self.champion.is_loaded else "challenger"
@@ -187,6 +198,7 @@ class ModelRouter:
                     agrees_with_primary=agrees,
                 )
             except Exception as exc:
+                SHADOW_FAILURES.labels(symbol=sym).inc()
                 logger.warning("shadow_inference_failed", error=str(exc))
 
         return PredictResponse(
@@ -200,5 +212,6 @@ class ModelRouter:
             confidence=confidence,
             latency_ms=round(latency_ms, 3),
             feature_source=feature_source,
+            feature_close_time=features.get("close_time"),
             shadow=shadow_result,
         )

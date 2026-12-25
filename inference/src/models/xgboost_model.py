@@ -59,7 +59,7 @@ class XGBoostPredictor:
             raise RuntimeError("XGBoost model is not loaded")
 
         vec = np.array(
-            [[float(features.get(col, 0.0)) for col in self.feature_columns]],
+            [[float(features[col]) for col in self.feature_columns]],
             dtype=np.float32,
         )
         prob = float(self.model.predict_proba(vec)[0, 1])

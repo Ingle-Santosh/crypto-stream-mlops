@@ -87,4 +87,5 @@ Run the full smoke test:
 
 - **DuckDB lock error**: Ensure no hung Python process is holding `data_lake/metadata.duckdb`. `MetadataStore` retries automatically up to 10 times.
 - **Inference returns `503 No models loaded`**: Run `uv run python main.py train-xgb` and `uv run python main.py train-torch` to populate `models/`.
+- **Inference returns `503 Online features ... are stale`**: The newest candle is older than `MAX_FEATURE_AGE_SECONDS`. Start `ingest` and `stream-features`, or run `recover` then `materialize`.
 - **Inference returns `404 No online features materialized in Redis`**: Ensure Redis is running and run `uv run python main.py materialize` (or pass explicit `features` in the JSON payload).

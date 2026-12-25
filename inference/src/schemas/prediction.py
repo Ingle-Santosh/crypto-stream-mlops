@@ -37,6 +37,9 @@ class PredictResponse(BaseModel):
     confidence: float = Field(..., ge=0.0, le=1.0)
     latency_ms: float = Field(..., ge=0.0)
     feature_source: Literal["request", "redis"]
+    feature_close_time: int | None = Field(
+        default=None, description="Close time (UTC ms) of the candle the features describe."
+    )
     shadow: ShadowPrediction | None = None
 
 

@@ -13,6 +13,10 @@ from training.networks import CryptoSequenceNet
 logger = configure_logging("inference.pytorch")
 
 
+class SequenceTooShortError(ValueError):
+    """Raised when fewer rows than the model's sequence length are available."""
+
+
 class PyTorchSequencePredictor:
     """Wrapper around a saved PyTorch GRU sequence classifier and its fold StandardScaler."""
 
@@ -73,8 +77,11 @@ class PyTorchSequencePredictor:
         logger.info("pytorch_model_loaded", path=str(model_path), version=self.model_version)
         return True
 
+    def can_predict(self, sequence: list[dict[str, float]] | None) -> bool:
+        return self.is_loaded and len(sequence or []) >= self.sequence_length
+
     def _vectorize(self, row: dict[str, float]) -> np.ndarray:
-        return np.array([float(row.get(col, 0.0)) for col in self.feature_columns], dtype=np.float32)
+        return np.array([float(row[col]) for col in self.feature_columns], dtype=np.float32)
 
     def predict_proba(
         self,
@@ -84,12 +91,12 @@ class PyTorchSequencePredictor:
         if self.model is None:
             raise RuntimeError("PyTorch model is not loaded")
 
-        seq_rows = list(sequence) if sequence else [features]
-        if len(seq_rows) < self.sequence_length:
-            pad_count = self.sequence_length - len(seq_rows)
-            seq_rows = [seq_rows[0]] * pad_count + seq_rows
-        else:
-            seq_rows = seq_rows[-self.sequence_length :]
+        available = len(sequence or [])
+        if available < self.sequence_length:
+            raise SequenceTooShortError(
+                f"{self.model_name} needs {self.sequence_length} rows, got {available}"
+            )
+        seq_rows = list(sequence)[-self.sequence_length :]
 
         mat = np.stack([self._vectorize(r) for r in seq_rows], axis=0)
         if self.mean is not None and self.scale is not None:

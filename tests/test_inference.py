@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 import fakeredis
 from fastapi.testclient import TestClient
 
@@ -15,7 +17,8 @@ from training.pipelines.train_xgboost import train_xgboost_pipeline
 
 
 def test_inference_api_shadow_ab_and_redis_lookup(tmp_path, tmp_data_lake, sample_klines_factory):
-    rows = sample_klines_factory(n=550)
+    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    rows = sample_klines_factory(n=550, start_dt=now - timedelta(minutes=550))
     ParquetWriter(base_path=tmp_data_lake / "bronze").append_batch(rows)
     run_silver_transform(
         symbol="BTCUSDT",
@@ -66,7 +69,7 @@ def test_inference_api_shadow_ab_and_redis_lookup(tmp_path, tmp_data_lake, sampl
         challenger=PyTorchSequencePredictor(model_dir=models_dir / "pytorch"),
         mode="shadow",
     )
-    app = create_app(router=router, online_store=store)
+    app = create_app(router=router, online_store=store, max_feature_age_seconds=900)
     client = TestClient(app)
 
     # Health & ready

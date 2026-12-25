@@ -56,6 +56,8 @@ class Settings(BaseSettings):
 
     # Inference Router
     inference_port: int = 8000
+    # A closed 1m candle is up to 60s old when the next one arrives; allow two missed candles
+    max_feature_age_seconds: float = Field(default=180.0, gt=0)
     router_mode: Literal["champion", "challenger", "ab_split", "shadow"] = "shadow"
     ab_challenger_weight: float = Field(default=0.1, ge=0.0, le=1.0)
     champion_model_name: str = "crypto-btc-xgboost"
