@@ -11,6 +11,13 @@ from streaming.src.parquet_writer import ParquetWriter
 logger = configure_logging("backfill.historical_loader")
 
 
+MAX_RETRY_WAIT_SECONDS = 120.0
+
+
+class BinanceUnavailableError(RuntimeError):
+    """Raised when candles could not be fetched, as opposed to there being none."""
+
+
 def fetch_klines(
     symbol: str,
     interval: str,
@@ -34,7 +41,13 @@ def fetch_klines(
         try:
             response = requests.get(url, params=params, timeout=30)
             if response.status_code in (429, 418) or response.status_code >= 500:
-                delay = min(30.0, (2**attempt) * 1.0)
+                retry_after = response.headers.get("Retry-After", "")
+                delay = float(retry_after) if retry_after.isdigit() else min(30.0, 2.0**attempt)
+                if attempt + 1 >= max_retries or delay > MAX_RETRY_WAIT_SECONDS:
+                    raise BinanceUnavailableError(
+                        f"Binance returned {response.status_code} after {attempt + 1} attempt(s); "
+                        f"retry in {delay:.0f}s"
+                    )
                 logger.warning(
                     "binance_rest_retry",
                     status_code=response.status_code,
@@ -57,7 +70,7 @@ def fetch_klines(
             )
             time.sleep(delay)
 
-    return []
+    raise BinanceUnavailableError("max_retries must be at least 1")
 
 
 def raw_klines_to_bronze_rows(
