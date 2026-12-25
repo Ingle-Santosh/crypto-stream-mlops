@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -93,3 +94,17 @@ def test_recover_without_bronze_fails_loudly(tmp_data_lake):
     store = MetadataStore(db_path=tmp_data_lake / "metadata.duckdb")
     with pytest.raises(RuntimeError, match="bootstrap"):
         recover_missing_candles(bronze_dir=tmp_data_lake / "bronze", metadata=store)
+
+
+def test_concurrent_writers_do_not_lose_candles(tmp_data_lake, sample_klines_factory):
+    rows = sample_klines_factory(n=160)
+    batches = [rows[i::16] for i in range(16)]
+
+    def write(batch):
+        ParquetWriter(base_path=tmp_data_lake / "bronze").append_batch(batch)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(write, batches))
+
+    stored = pd.read_parquet(tmp_data_lake / "bronze" / "btcusdt" / "2026-05-01.parquet")
+    assert len(stored) == 160

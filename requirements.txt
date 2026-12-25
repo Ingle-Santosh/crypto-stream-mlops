@@ -1,6 +1,7 @@
 confluent-kafka>=2.14.0
 duckdb>=1.5.3
 fastapi>=0.115.0
+filelock>=3.16.0
 httpx>=0.28.0
 mlflow>=2.19.0
 numpy>=2.0.0

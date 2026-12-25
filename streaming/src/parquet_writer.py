@@ -1,7 +1,9 @@
 import os
 import tempfile
+import time
 from pathlib import Path
 
+from filelock import FileLock
 import pandas as pd
 
 from common.config import get_settings
@@ -18,6 +20,21 @@ BRONZE_COLUMNS = [
     "trade_count",
     "is_closed",
 ]
+
+
+LOCK_TIMEOUT_SECONDS = 60
+
+
+def _replace_with_retry(src: Path, dst: Path, attempts: int = 10) -> None:
+    """os.replace, retried because Windows refuses while a reader has the target open."""
+    for attempt in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt + 1 == attempts:
+                raise
+            time.sleep(0.05 * (attempt + 1))
 
 
 class ParquetWriter:
@@ -65,7 +82,7 @@ class ParquetWriter:
         tmp_path = Path(tmp_name)
         try:
             df.to_parquet(tmp_path, index=False)
-            os.replace(tmp_path, file_path)
+            _replace_with_retry(tmp_path, file_path)
         except Exception:
             if tmp_path.exists():
                 tmp_path.unlink(missing_ok=True)
@@ -88,20 +105,22 @@ class ParquetWriter:
             target_dir = self._target_dir(str(symbol))
             file_path = target_dir / f"{date_partition}.parquet"
 
-            if file_path.exists():
-                existing = pd.read_parquet(file_path)
-                combined = pd.concat([existing, part_df], ignore_index=True)
-            else:
-                combined = part_df
+            # Live writer and backfill both read-modify-write the same daily partition
+            with FileLock(target_dir / ".write.lock", timeout=LOCK_TIMEOUT_SECONDS):
+                if file_path.exists():
+                    existing = pd.read_parquet(file_path)
+                    combined = pd.concat([existing, part_df], ignore_index=True)
+                else:
+                    combined = part_df
 
-            combined = (
-                self._normalize_dataframe(combined)
-                .drop_duplicates(subset=["symbol", "open_time"], keep="last")
-                .sort_values("open_time", ascending=True)
-                .reset_index(drop=True)
-            )
+                combined = (
+                    self._normalize_dataframe(combined)
+                    .drop_duplicates(subset=["symbol", "open_time"], keep="last")
+                    .sort_values("open_time", ascending=True)
+                    .reset_index(drop=True)
+                )
 
-            self._atomic_write_parquet(combined, file_path)
+                self._atomic_write_parquet(combined, file_path)
             written_files.append(str(file_path))
 
         return written_files
