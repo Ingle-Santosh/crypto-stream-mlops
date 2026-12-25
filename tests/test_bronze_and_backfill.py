@@ -149,3 +149,32 @@ def test_concurrent_writers_do_not_lose_candles(tmp_data_lake, sample_klines_fac
 
     stored = pd.read_parquet(tmp_data_lake / "bronze" / "btcusdt" / "2026-05-01.parquet")
     assert len(stored) == 160
+
+
+def test_recovery_fills_internal_gap(tmp_data_lake, sample_klines_factory, monkeypatch):
+    rows = sample_klines_factory(n=30)
+    bronze = tmp_data_lake / "bronze"
+    ParquetWriter(base_path=bronze).append_batch(rows[:10] + rows[15:])
+
+    def fake_fetch(start_time_ms, end_time_ms, **_):
+        return [
+            [
+                r["open_time"],
+                r["open_price"],
+                r["high_price"],
+                r["low_price"],
+                r["close_price"],
+                r["volume"],
+                r["close_time"],
+                0,
+                r["trade_count"],
+            ]
+            for r in rows
+            if start_time_ms <= r["open_time"] <= end_time_ms
+        ]
+
+    monkeypatch.setattr("backfill.src.recover_missing_candles.fetch_klines", fake_fetch)
+    store = MetadataStore(db_path=tmp_data_lake / "metadata.duckdb")
+    recovered = recover_missing_candles(bronze_dir=bronze, include_tail=False, metadata=store)
+    assert recovered == 5
+    assert find_internal_gaps("BTCUSDT", "1m", bronze_dir=bronze) == []

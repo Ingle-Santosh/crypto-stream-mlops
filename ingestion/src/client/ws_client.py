@@ -78,6 +78,10 @@ class BinanceKlineWSClient:
                         else:
                             yield payload
 
+                if not self._stop_event.is_set():
+                    # A clean close (Binance drops connections every 24h) also needs a backoff
+                    raise ConnectionError("server closed the connection")
+
             except asyncio.CancelledError:
                 logger.info("ws_cancelled")
                 raise

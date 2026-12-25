@@ -104,3 +104,28 @@ def test_values_far_beyond_the_top_bin_are_drift():
 
     extreme = pd.DataFrame({"vol": rng.normal(60.0, 0.1, 200)})
     assert evaluate_feature_drift(stats, extreme)["overall_drift_detected"] is True
+
+
+def test_exporter_publishes_newest_model_version(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from monitoring.src import exporter
+
+    def model(version, last, auc):
+        return {
+            "model_type": "xgboost",
+            "model_version": version,
+            "last_feature_close_time": last,
+            "roc_auc": auc,
+            "log_loss": 0.69,
+            "signal_hit_rate": None,
+            "evaluated_predictions": 10,
+        }
+
+    report = {"models": {"new": model("new", 2, 0.6), "old": model("old", 1, 0.4)}}
+    (tmp_path / "live_performance_btcusdt.json").write_text(json.dumps(report))
+    monkeypatch.setattr(exporter, "get_settings", lambda: SimpleNamespace(reports_dir=tmp_path))
+
+    exporter.collect_live_performance("BTCUSDT")
+    gauge = exporter.LIVE_METRICS["roc_auc"].labels(symbol="BTCUSDT", model_type="xgboost")
+    assert gauge._value.get() == 0.6
