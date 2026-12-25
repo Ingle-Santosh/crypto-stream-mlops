@@ -29,6 +29,7 @@ def main() -> None:
             "drift",
             "evaluate-predictions",
             "retrain",
+            "schedule",
             "serve",
         ],
         help="Pipeline component to execute",
@@ -102,6 +103,10 @@ def main() -> None:
         from orchestration.jobs.retrain import run_retraining_pipeline
 
         run_retraining_pipeline()
+    elif args.command == "schedule":
+        from orchestration.scheduler import run_scheduler
+
+        run_scheduler()
     elif args.command == "serve":
         import uvicorn
 

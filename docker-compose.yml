@@ -188,6 +188,27 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Recurring recovery, materialization, evaluation, and drift-triggered retraining
+  scheduler:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: orchestration/Dockerfile
+    container_name: csm-scheduler
+    env_file: .env
+    environment:
+      REDIS_HOST: redis
+      MLFLOW_TRACKING_URI: sqlite:////app/mlruns/mlflow.db
+    volumes:
+      - ./data_lake:/app/data_lake
+      - ./models:/app/models
+      - ./reports:/app/reports
+      - ./mlruns:/app/mlruns
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
   monitoring-exporter:
     profiles: ["apps"]
     build:

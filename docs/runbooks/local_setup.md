@@ -67,6 +67,16 @@ uv run python main.py drift
 uv run python main.py retrain
 ```
 
+Run these on a schedule (recovery and materialization hourly, prediction scoring hourly,
+drift check with retraining daily; intervals are `SCHEDULE_*` in `.env`):
+
+```powershell
+uv run python main.py schedule
+```
+
+`main.py evaluate-predictions` compares served predictions with what the market did and writes
+`reports/live_performance_<symbol>.json`.
+
 ## 5. Inference Serving & Smoke Testing
 
 ```powershell

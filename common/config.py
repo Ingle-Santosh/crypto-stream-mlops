@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     champion_model_name: str = "crypto-btc-xgboost"
     challenger_model_name: str = "crypto-btc-pytorch"
 
+    # Scheduler
+    schedule_refresh_minutes: float = Field(default=60.0, gt=0)
+    schedule_evaluate_minutes: float = Field(default=60.0, gt=0)
+    schedule_drift_check_hours: float = Field(default=24.0, gt=0)
+
     # Monitoring & Drift
     exporter_port: int = 9108
     drift_psi_threshold: float = 0.25
