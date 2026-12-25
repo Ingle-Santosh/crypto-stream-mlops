@@ -209,12 +209,14 @@ services:
     env_file: .env
     environment:
       REDIS_HOST: redis
-      MLFLOW_TRACKING_URI: sqlite:////app/mlruns/mlflow.db
+      MLFLOW_TRACKING_URI: sqlite:////mlflow/mlruns/mlflow.db
+      # Experiments record absolute artifact paths, so host and container runs need separate ones
+      MLFLOW_EXPERIMENT_NAME: crypto-stream-mlops-scheduled
     volumes:
       - ./data_lake:/app/data_lake
       - ./models:/app/models
       - ./reports:/app/reports
-      - ./mlruns:/app/mlruns
+      - ./mlruns:/mlflow/mlruns
     depends_on:
       redis:
         condition: service_healthy

@@ -1,4 +1,4 @@
-.PHONY: schedule evaluate-predictions bootstrap ingest bronze stream-features sync test lint infra-up infra-down apps-up gaps recover silver gold materialize train-xgb train-torch retrain drift serve exporter
+.PHONY: constraints schedule evaluate-predictions bootstrap ingest bronze stream-features sync test lint infra-up infra-down apps-up gaps recover silver gold materialize train-xgb train-torch retrain drift serve exporter
 
 PYTHON ?= uv run python
 PYTEST ?= uv run pytest
@@ -9,6 +9,9 @@ sync:
 
 test:
 	$(PYTEST)
+
+constraints:
+	uv export --frozen --no-dev --no-hashes --no-emit-project --no-header --no-annotate -o constraints.txt
 
 lint:
 	uv run flake8 $(SOURCES)

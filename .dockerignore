@@ -1,0 +1,16 @@
+*
+!common
+!ingestion
+!streaming
+!backfill
+!data_lake/src
+!feature_store
+!training
+!inference
+!monitoring
+!orchestration
+!mlflow
+!requirements.txt
+!constraints.txt
+**/__pycache__
+**/tests
