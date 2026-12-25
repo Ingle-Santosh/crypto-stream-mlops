@@ -110,7 +110,10 @@ def test_silver_and_gold_pipeline_end_to_end(tmp_data_lake, sample_klines_factor
     gold_df = pd.read_parquet(gold_path)
     assert len(gold_df) > 100
     assert not gold_df[FEATURE_COLUMNS].isna().any().any()
-    assert set(gold_df["target_up"].unique()).issubset({0, 1})
+    # Newest candle is kept for serving, without a label
+    assert gold_df["open_time"].iloc[-1] == rows[-1]["open_time"]
+    assert gold_df["target_return"].tail(5).isna().all()
+    assert set(gold_df["target_up"].dropna().unique()).issubset({0, 1})
 
 
 def test_streaming_matches_offline_features_across_a_gap(sample_klines_factory):

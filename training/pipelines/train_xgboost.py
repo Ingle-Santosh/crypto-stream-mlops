@@ -40,7 +40,7 @@ def train_xgboost_pipeline(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     source = get_gold_kline_source(gold_dir=gold_dir)
-    df = source.load_historical_features(sym)
+    df = source.load_training_features(sym)
 
     horizon = settings.prediction_horizon_minutes
     split = purged_time_split(df, train_ratio=0.70, val_ratio=0.15, embargo_rows=horizon + 5)

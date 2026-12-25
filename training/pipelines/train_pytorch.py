@@ -83,7 +83,7 @@ def train_pytorch_pipeline(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     source = get_gold_kline_source(gold_dir=gold_dir)
-    df = source.load_historical_features(sym)
+    df = source.load_training_features(sym)
 
     split = purged_time_split(
         df, train_ratio=0.70, val_ratio=0.15, embargo_rows=max(seq_len, horizon) + 5

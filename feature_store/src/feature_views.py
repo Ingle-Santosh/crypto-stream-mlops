@@ -87,9 +87,16 @@ class OnlineFeatureStore:
         except Exception:
             return False
 
-    def write_online_features(self, symbol: str, record: dict[str, Any]) -> None:
-        """Write latest feature vector and append to the rolling sequence list in Redis."""
+    def _latest_open_time(self, symbol: str) -> int | None:
+        latest = self.get_online_features(symbol)
+        return int(latest["open_time"]) if latest and "open_time" in latest else None
+
+    def write_online_features(self, symbol: str, record: dict[str, Any]) -> bool:
+        """Write latest vector and append to the sequence. Older records are ignored."""
         sym = symbol.upper()
+        current = self._latest_open_time(sym)
+        if current is not None and record["open_time"] < current:
+            return False
         payload = json.dumps(record)
 
         latest_key = self._latest_key(sym)
@@ -97,16 +104,23 @@ class OnlineFeatureStore:
 
         pipe = self.client.pipeline()
         pipe.set(latest_key, payload, ex=self.ttl_seconds)
+        if record["open_time"] == current:
+            pipe.rpop(seq_key)  # redelivered candle replaces its previous version
         pipe.rpush(seq_key, payload)
         pipe.ltrim(seq_key, -self.sequence_length, -1)
         pipe.expire(seq_key, self.ttl_seconds)
         pipe.execute()
+        return True
 
     def write_sequence_snapshot(self, symbol: str, records: list[dict[str, Any]]) -> int:
-        """Replace online latest & rolling sequence window atomically from a historical tail."""
+        """Replace the online window from a historical tail unless Redis already holds newer data."""
         if not records:
             return 0
         sym = symbol.upper()
+        current = self._latest_open_time(sym)
+        if current is not None and records[-1]["open_time"] < current:
+            logger.info("online_snapshot_skipped_older_than_redis", symbol=sym)
+            return 0
         trimmed = records[-self.sequence_length :]
         serialized = [json.dumps(r) for r in trimmed]
 

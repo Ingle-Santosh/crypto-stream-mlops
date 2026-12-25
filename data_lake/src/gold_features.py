@@ -50,11 +50,16 @@ def build_gold_dataset(
     # Forward-looking target strictly from t -> t + horizon
     future_close = gold["close_price"].shift(-horizon_minutes)
     gold["target_return"] = np.log(future_close / gold["close_price"])
-    gold["target_up"] = (gold["target_return"] > 0.0).astype("int8")
+    if drop_imputed_targets:
+        # A label measured against a carried-forward price is not a real outcome
+        future_imputed = gold["is_imputed"].shift(-horizon_minutes, fill_value=False)
+        gold["target_return"] = gold["target_return"].mask(future_imputed)
+    gold["target_up"] = (
+        (gold["target_return"] > 0.0).astype("Int8").mask(gold["target_return"].isna())
+    )
 
-    # Drop warm-up NaNs and trailing rows that lack future label
-    required_cols = [*FEATURE_COLUMNS, "target_return"]
-    gold = gold.dropna(subset=required_cols).reset_index(drop=True)
+    # Drop warm-up rows only: the newest rows have no label yet but are needed for serving
+    gold = gold.dropna(subset=FEATURE_COLUMNS).reset_index(drop=True)
 
     if drop_imputed_targets and "is_imputed" in gold.columns:
         # Exclude rows where current candle itself was imputed from training targets

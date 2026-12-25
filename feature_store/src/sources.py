@@ -39,6 +39,11 @@ class ParquetFeatureSource:
                 df = df.loc[ts_filtered <= pd.Timestamp(end_time).tz_convert("UTC")]
         return df.sort_values("open_time", ascending=True).reset_index(drop=True)
 
+    def load_training_features(self, symbol: str) -> pd.DataFrame:
+        """Historical features restricted to rows whose forward label is known."""
+        df = self.load_historical_features(symbol).dropna(subset=["target_return"])
+        return df.astype({"target_up": "int8"}).reset_index(drop=True)
+
 
 def get_gold_kline_source(gold_dir: Path | None = None) -> ParquetFeatureSource:
     return ParquetFeatureSource(
